@@ -1201,7 +1201,7 @@ details summary{cursor:pointer;font-size:12px;color:var(--ink2);padding:4px 0}
 const SUPABASE_URL = window.SUPA_URL || "https://bnaurkovjdnclxtzvdsf.supabase.co";
 const SUPABASE_ANON_KEY = window.SUPA_KEY || "";
 const CAMPANIA = "26/27";
-const BUILD = "v89 · 14-12 · CV en el celular";   // subí este número en cada cambio
+const BUILD = "v90 · 14-12 · densidad objetivo";   // subí este número en cada cambio
 </script>
 
 <header><div class="hd">
@@ -5630,6 +5630,15 @@ function campania(){
 }
 
 /* =========================== siembra =========================== */
+// La columna mezcla unidades porque así vienen del Excel: los cultivos de
+// siembra densa (trigo, cebada, camelina, colza, cobertura) se declaran en
+// plantas por m² y los gruesos (garbanzo, cártamo, soja, algodón, maíz) en
+// plantas por hectárea. Sin la unidad al lado, 380 y 280.000 se leen igual.
+const densObj=v=>{const x=Number(v);
+  if(!v||!isFinite(x)) return "–";
+  return x<1000 ? `${nf(x,0)} <span style="color:var(--ink3);font-size:11px">pl/m²</span>`
+                : `${nf(x,0)} <span style="color:var(--ink3);font-size:11px">pl/ha</span>`;};
+
 function tablaSiembra(){
   S.sort.sie=S.sort.sie||{k:"lote",dir:1};
   const L=sortBy("lote",S.siembras.map(x=>({...x,ha:Number(x.ha)||null})),"sie");
@@ -5638,7 +5647,7 @@ function tablaSiembra(){
     <td class="mono">${esc(r.seccion||"–")}</td><td class="num">${nf(r.ha,0)}</td>
     <td>${esc(r.cultivo||"–")}</td><td>${esc(r.variedad||"–")}</td>
     <td class="mono">${fd(r.fecha_siembra)}</td>
-    <td class="num">${r.densidad_obj?nf(r.densidad_obj,0):"–"}</td>
+    <td class="num">${densObj(r.densidad_obj)}</td>
     <td>${esc(r.antecesor||"–")}${r.siembras>1?` <span style="color:var(--ink3);font-size:11px">${r.siembras} siembras</span>`:""}</td></tr>`).join("")
     :`<tr><td colspan="9"><div class="empty"><b>Sin maestro de siembras</b>Se carga con el script 05.</div></td></tr>`;
 }
