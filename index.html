@@ -1137,7 +1137,7 @@ details summary{cursor:pointer;font-size:12px;color:var(--ink2);padding:4px 0}
 const SUPABASE_URL = window.SUPA_URL || "https://bnaurkovjdnclxtzvdsf.supabase.co";
 const SUPABASE_ANON_KEY = window.SUPA_KEY || "";
 const CAMPANIA = "26/27";
-const BUILD = "v83 · 16-11 · ciclo terminado (invierno)";   // subí este número en cada cambio
+const BUILD = "v84 · 14-12 · verano en curso";   // subí este número en cada cambio
 </script>
 
 <header><div class="hd">
@@ -1958,7 +1958,8 @@ function fichaLote(lote){
         <div class="fsub">${esc(sb.sistema||"sistema sin dato")}${sb.seccion?" · sección "+esc(sb.seccion):""}${rg.equipos?.length?" · "+esc(rg.equipos.join("/")):""}</div>
       </div>
       <div>
-        <div class="fcul">${esc(sb.cultivo||ultima?.cultivo||"Sin cultivo")}</div>
+        <div class="fcul">${esc(sb.cultivo||ultima?.cultivo||"Sin cultivo")}${
+          sb.ciclo?` <span style="font-size:11px;font-weight:400;color:var(--ink3)">· ${esc(sb.ciclo)}</span>`:""}</div>
         <div class="fvar">${varLinea(D)}</div>
         <dl>
           <div><dt>Superficie</dt><dd>${nf(sb.ha,0)} <span>ha sembradas</span>${(()=>{
@@ -2499,7 +2500,16 @@ function bxNotas(D){
 
 /* =========================== resumen =========================== */
 const VIGENCIA=10;   // días: una recorrida más vieja que esto ya no es vigente
-function cicloDe(l){return (S.ciclo||[]).find(c=>K(c.lote)===K(l))||null;}
+// mon_ciclo pasa a tener una fila por ciclo (invierno / primavera / verano),
+// asi que un lote puede figurar con el invierno terminado y el verano en curso.
+// Vale solo la fila del ciclo que el lote tiene vigente: si se tomara la
+// primera, A09 diria "ciclo terminado" por el garbanzo con el maiz por sembrar.
+function cicloDe(l){
+  const k=K(l), fs=(S.ciclo||[]).filter(c=>K(c.lote)===k);
+  if(!fs.length) return null;
+  const vig=idxSiembra()[k]?.ciclo || null;
+  return fs.find(c=>(c.ciclo||"invierno")===vig) || null;
+}
 function resumenLotes(){
   const sb=idxSiembra(),rg=idxRiego(),f=F(),out={};
 
