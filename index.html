@@ -99,7 +99,7 @@ header::after{content:"";display:block;height:2px;
 .btn.pri:hover{background:var(--g600);border-color:var(--g600)}
 .btn:disabled{opacity:.45;cursor:not-allowed}
 .btn:focus-visible,.hcard:focus-visible,input:focus-visible,select:focus-visible,
-textarea:focus-visible,#qLote:focus{outline:2px solid var(--g400);outline-offset:2px}
+textarea:focus-visible,#qLote:focus,#cQLote:focus,#vQLote:focus{outline:2px solid var(--g400);outline-offset:2px}
 .btn.sm{padding:4px 9px;font-size:12px}
 
 /* ---- inicio ---- */
@@ -417,8 +417,21 @@ td .lotecel small{font-size:10px;color:var(--ink3);font-weight:400;letter-spacin
   .pendrow .pgo{grid-column:2;grid-row:1}
 }
 .loteseek{position:relative;max-width:460px}
-#qLote{width:100%;font:inherit;font-size:19px;padding:13px 15px;border:1px solid var(--line);
-  border-radius:10px;font-family:'Geist Mono',monospace;text-transform:uppercase;background:var(--panel)}
+#qLote,#cQLote,#vQLote{width:100%;font:inherit;font-size:19px;padding:13px 15px;border:1px solid var(--line);
+  border-radius:10px;font-family:'Geist Mono',monospace;text-transform:uppercase;background:var(--panel);
+  color:var(--ink);box-sizing:border-box}
+#qLote::placeholder,#cQLote::placeholder,#vQLote::placeholder{font-size:14px;text-transform:none;color:var(--ink3)}
+/* Secciones como primer paso: con 249 lotes, desplegar la lista entera abajo
+   del buscador es ruido. A campo se sabe en qué sección se está. */
+.secs{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.secs button{font-family:'Geist Mono',monospace;font-size:14px;font-weight:600;min-width:46px;
+  padding:9px 11px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--panel);
+  color:var(--ink);cursor:pointer}
+.secs button:hover{background:var(--sand);border-color:var(--olive)}
+.secs button.on{background:var(--g700);border-color:var(--g700);color:#fff}
+.secs button span{display:block;font-family:Geist,sans-serif;font-size:10px;font-weight:400;
+  color:var(--ink3);margin-top:1px}
+.secs button.on span{color:#DCE6CC}
 
 .qres{margin-top:8px;display:flex;flex-direction:column;gap:1px;max-height:330px;overflow-y:auto}
 .qres button{display:flex;align-items:baseline;gap:9px;text-align:left;background:var(--panel);
@@ -1044,6 +1057,23 @@ canvas{max-width:100%;display:block}
 /* 30 casillas. En el celular entran 5 por fila y se tipea con el teclado
    numérico; al completar una salta sola a la siguiente, que es lo que permite
    cargar la cinta sin levantar la vista del surco. */
+/* En el celular, once columnas no entran: la tabla se desborda y el estado
+   vacío queda corrido. Abajo de 620 px cada fila se dibuja como una ficha. */
+@media(max-width:620px){
+  #tCV{display:block}
+  #tCV thead{display:none}
+  #tCV tbody,#tCV tr,#tCV td{display:block;width:auto}
+  #tCV tr{border:1px solid var(--line);border-radius:var(--r-sm);background:var(--panel);
+    padding:10px 12px;margin-bottom:8px}
+  #tCV td{border:0;padding:3px 0;display:flex;justify-content:space-between;gap:12px;
+    align-items:baseline;text-align:right}
+  #tCV td::before{content:attr(data-l);font-family:Geist,sans-serif;font-size:11px;
+    letter-spacing:.05em;text-transform:uppercase;color:var(--ink3);text-align:left;flex:0 0 auto}
+  #tCV tr.vacia{padding:0;border:0;background:none}
+  #tCV tr.vacia td{display:block;text-align:center}
+  #tCV tr.vacia td::before{content:none}
+  #vTabla .tw{overflow-x:visible}
+}
 .surcos{display:flex;flex-wrap:wrap;gap:6px}
 .surcos button{font-family:'Geist Mono',monospace;font-size:13px;padding:7px 12px;
   border:1px solid var(--line);border-radius:var(--r-sm);background:var(--panel);
@@ -1171,7 +1201,7 @@ details summary{cursor:pointer;font-size:12px;color:var(--ink2);padding:4px 0}
 const SUPABASE_URL = window.SUPA_URL || "https://bnaurkovjdnclxtzvdsf.supabase.co";
 const SUPABASE_ANON_KEY = window.SUPA_KEY || "";
 const CAMPANIA = "26/27";
-const BUILD = "v88 · 14-12 · distanciamiento por cultivo";   // subí este número en cada cambio
+const BUILD = "v89 · 14-12 · CV en el celular";   // subí este número en cada cambio
 </script>
 
 <header><div class="hd">
@@ -1493,8 +1523,9 @@ const BUILD = "v88 · 14-12 · distanciamiento por cultivo";   // subí este nú
     <h2>Coeficiente de variación</h2>
     <p class="cap">Tirá la cinta sobre el surco y anotá en qué centímetro cae cada semilla.
       Con eso sale el espaciamiento, el CV, las plantas por hectárea y qué hay que corregir.</p>
-    <div class="loteseek">
-      <input id="vQLote" placeholder="Escribí el lote: P11, Q21, G04…" autocapitalize="characters" autocomplete="off">
+    <div class="loteseek" style="max-width:none">
+      <input id="vQLote" placeholder="Buscar lote: P11, Q21, G04…" autocapitalize="characters" autocomplete="off">
+      <div class="secs" id="vSecs"></div>
       <div id="vQRes" class="qres"></div>
     </div>
   </div>
@@ -5636,7 +5667,7 @@ const CV_SURCOS=[
   {m:/ma(i|í)z/i,op:[52.5, 70]},
 ];
 const surcosDe=c=>(CV_SURCOS.find(x=>x.m.test(String(c||"")))||{op:[52.5]}).op;
-const V={lote:null,ctx:null,amb:null,pos:Array(CV_CEL).fill("")};
+const V={lote:null,ctx:null,amb:null,sec:null,pos:Array(CV_CEL).fill("")};
 
 function cvCalc(posiciones, anchoCm, objetivo){
   const p=posiciones.map(x=>pf(x)).filter(v=>isFinite(v));
@@ -5795,17 +5826,49 @@ function vSurcos(){
 }
 
 function vBuscar(){
-  const q=el("vQLote").value.trim().toUpperCase(), sb=idxSiembra(), box=el("vQRes");
-  let L=Object.values(sb);
+  const q=el("vQLote").value.trim().toUpperCase(), sb=idxSiembra();
+  const box=el("vQRes"), cajaSec=el("vSecs");
+  const TODOS=Object.values(sb);
+
+  // Las secciones son el primer filtro mientras no se escriba nada: la lista
+  // completa son 249 lotes y abajo del buscador no se puede recorrer.
+  const secDe=x=>x.seccion||seccion(x.lote);
+  const secs=[...new Set(TODOS.map(secDe).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"es"));
+  cajaSec.style.display=q?"none":"flex";
+  if(!q){
+    cajaSec.innerHTML=secs.map(sc=>{
+      const n=TODOS.filter(x=>secDe(x)===sc).length;
+      return `<button data-sec="${esc(sc)}"${sc===V.sec?' class="on"':''}>${esc(sc)}<span>${n}</span></button>`;
+    }).join("");
+    cajaSec.querySelectorAll("button").forEach(b=>b.onclick=e=>{
+      e.preventDefault();
+      V.sec=(V.sec===b.dataset.sec)?null:b.dataset.sec;
+      vBuscar();});
+  }
+
+  let L=TODOS;
   if(q) L=L.filter(x=>String(x.lote).toUpperCase().includes(q));
+  else if(V.sec) L=L.filter(x=>secDe(x)===V.sec);
+  else L=[];                                  // sin texto ni sección: no se lista nada
   L.sort((a,b)=>{const A=String(a.lote).toUpperCase(),B=String(b.lote).toUpperCase();
     return (A.startsWith(q)?0:1)-(B.startsWith(q)?0:1)||A.localeCompare(B,"es");});
-  const top=L.slice(0,12);
-  box.innerHTML=top.length?top.map(x=>`<button data-lote="${esc(x.lote)}"><b>${esc(x.lote)}</b>
-      <small>${esc(x.cultivo||"sin cultivo")}${x.ha?" · "+nf(x.ha,0)+" ha":""}</small></button>`).join("")
-      +(L.length>top.length?`<div class="mas">y ${L.length-top.length} más</div>`:"")
-    :`<div class="mas">Ningún lote coincide con “${esc(q)}”.</div>`;
-  box.querySelectorAll("button").forEach(b=>b.onclick=()=>vElegir(b.dataset.lote));
+
+  if(!q&&!V.sec){
+    // de arranque, los últimos lotes medidos: es lo que se vuelve a abrir
+    const ult=[...new Set((S.cv||[]).map(x=>x.lote))].slice(0,4).filter(l=>sb[K(l)]);
+    box.innerHTML=ult.length
+      ? `<div class="mas">Últimos medidos</div>`+ult.map(l=>{const x=sb[K(l)];
+          return `<button data-lote="${esc(l)}"><b>${esc(l)}</b>
+            <small>${esc(x.cultivo||"sin cultivo")}${x.ha?" · "+nf(x.ha,0)+" ha":""}</small></button>`;}).join("")
+      : `<div class="mas">Elegí una sección o escribí el lote.</div>`;
+  } else {
+    const top=L.slice(0,40);
+    box.innerHTML=top.length?top.map(x=>`<button data-lote="${esc(x.lote)}"><b>${esc(x.lote)}</b>
+        <small>${esc(x.cultivo||"sin cultivo")}${x.ha?" · "+nf(x.ha,0)+" ha":""}</small></button>`).join("")
+        +(L.length>top.length?`<div class="mas">y ${L.length-top.length} más</div>`:"")
+      :`<div class="mas">Ningún lote coincide con “${esc(q)}”.</div>`;
+  }
+  box.querySelectorAll("button[data-lote]").forEach(b=>b.onclick=()=>vElegir(b.dataset.lote));
 }
 
 function vElegir(lote){
@@ -5930,19 +5993,19 @@ function tablaCV(){
   el("tCV").querySelector("tbody").innerHTML=L.length?L.map(r=>{
     const n=cvNivel(Number(r.cv_pct));
     return `<tr>
-      <td class="mono">${fd(r.fecha)}</td>
-      <td class="mono"><b>${esc(r.lote)}</b></td>
-      <td class="mono">${esc(r.ambiente||"–")}</td>
-      <td>${esc(r.momento||"–")}</td>
-      <td>${esc(r.maquina||"–")}</td>
-      <td class="num">${nf(r.espaciamiento_cm,1)}</td>
-      <td class="num"><span class="cvsem ${n}">${nf(r.cv_pct,1)} %</span></td>
-      <td class="num">${nf(r.pl_ha,0)}</td>
-      <td class="num">${r.dif_pct!=null?(r.dif_pct>0?"+":"")+nf(r.dif_pct,1)+" %":"–"}</td>
-      <td class="num">${nf(r.fallas_pct,0)} %</td>
-      <td class="num">${nf(r.dobles_pct,0)} %</td></tr>`;}).join("")
-    :`<tr><td colspan="11"><div class="empty"><b>Sin mediciones</b>
-       Entrá por Siembra, elegí el lote y cargá la cinta.</div></td></tr>`;
+      <td class="mono" data-l="Fecha">${fd(r.fecha)}</td>
+      <td class="mono" data-l="Lote"><b>${esc(r.lote)}</b></td>
+      <td class="mono" data-l="Ambiente">${esc(r.ambiente||"–")}</td>
+      <td data-l="Momento">${esc(r.momento||"–")}</td>
+      <td data-l="Sembradora">${esc(r.maquina||"–")}</td>
+      <td class="num" data-l="Espaciamiento">${nf(r.espaciamiento_cm,1)} cm</td>
+      <td class="num" data-l="CV"><span class="cvsem ${n}">${nf(r.cv_pct,1)} %</span></td>
+      <td class="num" data-l="Plantas/ha">${nf(r.pl_ha,0)}</td>
+      <td class="num" data-l="vs. objetivo">${r.dif_pct!=null?(r.dif_pct>0?"+":"")+nf(r.dif_pct,1)+" %":"–"}</td>
+      <td class="num" data-l="Fallas">${nf(r.fallas_pct,0)} %</td>
+      <td class="num" data-l="Dobles">${nf(r.dobles_pct,0)} %</td></tr>`;}).join("")
+    :`<tr class="vacia"><td colspan="11"><div class="empty"><b>Sin mediciones</b>
+       Elegí un lote arriba y cargá la cinta.</div></td></tr>`;
 }
 
 function excelCV(){
