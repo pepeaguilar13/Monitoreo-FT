@@ -1044,6 +1044,12 @@ canvas{max-width:100%;display:block}
 /* 30 casillas. En el celular entran 5 por fila y se tipea con el teclado
    numérico; al completar una salta sola a la siguiente, que es lo que permite
    cargar la cinta sin levantar la vista del surco. */
+.surcos{display:flex;flex-wrap:wrap;gap:6px}
+.surcos button{font-family:'Geist Mono',monospace;font-size:13px;padding:7px 12px;
+  border:1px solid var(--line);border-radius:var(--r-sm);background:var(--panel);
+  color:var(--ink2);cursor:pointer;white-space:nowrap}
+.surcos button:hover{background:var(--sand);border-color:var(--olive)}
+.surcos button.on{background:var(--g700);border-color:var(--g700);color:#fff;font-weight:600}
 .cvgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:8px}
 @media(min-width:620px){.cvgrid{grid-template-columns:repeat(10,1fr)}}
 .cvcel{position:relative}
@@ -1165,7 +1171,7 @@ details summary{cursor:pointer;font-size:12px;color:var(--ink2);padding:4px 0}
 const SUPABASE_URL = window.SUPA_URL || "https://bnaurkovjdnclxtzvdsf.supabase.co";
 const SUPABASE_ANON_KEY = window.SUPA_KEY || "";
 const CAMPANIA = "26/27";
-const BUILD = "v87 · 14-12 · objetivos por ambiente";   // subí este número en cada cambio
+const BUILD = "v88 · 14-12 · distanciamiento por cultivo";   // subí este número en cada cambio
 </script>
 
 <header><div class="hd">
@@ -1513,8 +1519,10 @@ const BUILD = "v87 · 14-12 · objetivos por ambiente";   // subí este número 
       <div class="fld" id="vPgFld" style="display:none"><label>Poder germinativo</label>
         <input type="text" inputmode="decimal" id="vPg" placeholder="0,85">
         <small style="display:block;font-size:11px;color:var(--ink3);margin-top:3px">De la partida del lote. Cambia el objetivo en semillas.</small></div>
-      <div class="fld"><label>Ancho de surco (cm)</label>
-        <input type="text" inputmode="decimal" id="vAncho" value="52,5"></div>
+      <div class="fld"><label>Distanciamiento entre surcos</label>
+        <div class="surcos" id="vSurcos"></div>
+        <input type="text" inputmode="decimal" id="vAncho" placeholder="cm" style="margin-top:6px">
+        <small id="vAnchoNota" style="display:block;font-size:11px;color:var(--ink3);margin-top:3px"></small></div>
       <div class="fld"><label>Sembradora</label>
         <input id="vMaq" list="dl-maq" placeholder="opcional"></div>
       <div class="fld"><label>Momento</label>
@@ -5617,6 +5625,17 @@ function tablaSiembra(){
    =============================================================== */
 const CV_CEL=30;
 const CV_UMB={ok:20, at:30};        // <=20 bien · 20-30 atención · >30 corregir
+// Distanciamientos que se usan en la finca, por cultivo. No cambian el CV
+// (que sale solo del espaciamiento entre semillas) pero sí las plantas/ha y
+// la comparación contra el objetivo, así que cuando hay más de uno posible no
+// se preselecciona ninguno: es preferible que falte el dato a que quede el
+// equivocado. El campo de al lado acepta cualquier otro valor.
+const CV_SURCOS=[
+  {m:/soja/i,    op:[38, 52.5]},
+  {m:/algod/i,   op:[52.5, 76]},
+  {m:/ma(i|í)z/i,op:[52.5, 70]},
+];
+const surcosDe=c=>(CV_SURCOS.find(x=>x.m.test(String(c||"")))||{op:[52.5]}).op;
 const V={lote:null,ctx:null,amb:null,pos:Array(CV_CEL).fill("")};
 
 function cvCalc(posiciones, anchoCm, objetivo){
@@ -5629,6 +5648,7 @@ function cvCalc(posiciones, anchoCm, objetivo){
   const sd=n>1?Math.sqrt(esp.reduce((a,b)=>a+(b-med)**2,0)/(n-1)):0;
   const cv=med>0?sd/med*100:null;
   const plha=(med>0&&anchoCm>0)?10000/((med/100)*(anchoCm/100)):null;
+  // sin ancho no hay plantas/ha, y entonces tampoco comparación con el objetivo
   // El espacio teórico sale del objetivo si está cargado; si no, del promedio
   // medido, que al menos permite ver si la siembra es despareja contra sí misma.
   const teo=(objetivo>0&&anchoCm>0)?10000/(objetivo*(anchoCm/100))*100:med;
@@ -5674,6 +5694,8 @@ function cvDiagnostico(R){
     else out.push(`La densidad está <b>${R.dif>0?"por encima":"por debajo"}</b> del objetivo
       en ${nf(a,1)} %: ${nf(R.plha,0)} contra ${nf(R.objetivo,0)} pl/ha.
       Eso es dosificación, se corrige cambiando la relación de transmisión, no el vacío.`);
+  } else if(R.plha==null){
+    out.push(`Falta el distanciamiento entre surcos: sin eso no salen las plantas por hectárea y solo se puede juzgar la distribución.`);
   } else {
     out.push(`Sin objetivo cargado para este ambiente no se puede juzgar la densidad, solo la distribución.`);
   }
@@ -5723,7 +5745,9 @@ function vGrid(){
 
 function vCalcPintar(){
   const obj=pf(el("vObj")?.value), ancho=pf(el("vAncho")?.value);
-  const R=cvCalc(V.pos, isFinite(ancho)?ancho:52.5, isFinite(obj)?obj:null);
+  // Sin distanciamiento elegido no se asume ninguno: sale el CV, que no
+  // depende del surco, y las plantas/ha quedan en blanco hasta que se marque.
+  const R=cvCalc(V.pos, isFinite(ancho)&&ancho>0?ancho:null, isFinite(obj)?obj:null);
   const box=el("vCalc");
   // marcar en rojo las casillas que rompen el orden creciente
   const nums=V.pos.map(x=>pf(x));
@@ -5741,7 +5765,7 @@ function vCalcPintar(){
     <div class="big">
       <div><dt>CV</dt><dd>${nf(R.cv,1)} <small>%</small></dd></div>
       <div><dt>Espaciamiento</dt><dd>${nf(R.esp,1)} <small>cm</small></dd></div>
-      <div><dt>Plantas</dt><dd>${nf(R.plha,0)} <small>/ha</small></dd></div>
+      <div><dt>Plantas</dt><dd>${R.plha!=null?nf(R.plha,0):"–"} <small>/ha</small></dd></div>
       ${R.dif!=null?`<div><dt>vs. objetivo</dt><dd>${R.dif>0?"+":""}${nf(R.dif,1)} <small>%</small></dd></div>`:""}
       <div><dt>Fallas / dobles</dt><dd>${nf(R.fallas_pct,0)} <small>/</small> ${nf(R.dobles_pct,0)} <small>%</small></dd></div>
     </div>
@@ -5750,6 +5774,24 @@ function vCalcPintar(){
         ${R.semillas} semillas · ${R.espacios} espacios · desvío ${nf(R.sd,1)} cm</span></div>
     <div class="cvdiag">${cvDiagnostico(R)}</div>
   </div>`;
+}
+
+function vSurcos(){
+  const op=surcosDe(V.ctx?.cultivo), act=pf(el("vAncho").value);
+  el("vSurcos").innerHTML=op.map(v=>
+    `<button data-cm="${v}"${Math.abs(v-act)<1e-9?' class="on"':''}>${String(v).replace(".",",")} cm</button>`).join("");
+  el("vSurcos").querySelectorAll("button").forEach(b=>b.onclick=e=>{
+    e.preventDefault();
+    el("vAncho").value=b.dataset.cm.replace(".",",");
+    vSurcos(); vCalcPintar();});
+  const nota=el("vAnchoNota");
+  if(!isFinite(act)||act<=0)
+    nota.innerHTML=op.length>1
+      ? `<b style="color:var(--crit)">Elegí el distanciamiento</b>: sin eso sale el CV pero no las plantas por hectárea.`
+      : "";
+  else if(!op.some(v=>Math.abs(v-act)<1e-9))
+    nota.textContent=`Distanciamiento fuera de los habituales de ${V.ctx?.cultivo||"este cultivo"}.`;
+  else nota.textContent="";
 }
 
 function vBuscar(){
@@ -5779,9 +5821,12 @@ function vElegir(lote){
     </dl>`;
   el("vAmb").querySelectorAll("button").forEach(b=>b.classList.remove("on"));
   el("vObj").value=""; el("vObjNota").textContent="";
+  el("vPg").value=""; el("vPgFld").style.display="none";
   el("vNota").value=""; vMsg("");
+  const op=surcosDe(sb.cultivo);
+  el("vAncho").value=op.length===1?String(op[0]).replace(".",","):"";
   el("vPaso1").style.display="none"; el("vPaso2").style.display="";
-  vGrid(); vCalcPintar();
+  vSurcos(); vGrid(); vCalcPintar();
   window.scrollTo({top:0,behavior:"smooth"});
 }
 
@@ -5813,7 +5858,7 @@ async function vGuardar(){
   if(!V.lote) return vMsg("Elegí un lote.","err");
   if(!V.amb)  return vMsg("Marcá el ambiente: AP, MP o BP.","err");
   const obj=pf(el("vObj").value), ancho=pf(el("vAncho").value);
-  if(!isFinite(ancho)||ancho<=0) return vMsg("Falta el ancho de surco.","err");
+  if(!isFinite(ancho)||ancho<=0) return vMsg("Elegí el distanciamiento entre surcos.","err");
   const R=cvCalc(V.pos, ancho, isFinite(obj)?obj:null);
   if(!R)       return vMsg("Cargá al menos tres posiciones.","err");
   if(R.error)  return vMsg(R.error,"err");
@@ -6530,7 +6575,7 @@ el("vAmb").querySelectorAll("[data-amb]").forEach(b=>b.onclick=()=>{
   el("vAmb").querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));
   vObjetivo();});
 el("vObj").addEventListener("input",vCalcPintar);
-el("vAncho").addEventListener("input",vCalcPintar);
+el("vAncho").addEventListener("input",()=>{vSurcos(); vCalcPintar();});
 el("vMom").addEventListener("change",()=>{el("vPg").value=""; vObjetivo();});
 el("vPg").addEventListener("input",vObjetivo);
 el("vLimpiar").onclick=e=>{e.preventDefault(); V.pos=Array(CV_CEL).fill(""); vGrid(); vCalcPintar();};
