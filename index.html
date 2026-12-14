@@ -1038,6 +1038,34 @@ canvas{max-width:100%;display:block}
 .h2row{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 .h2row h2{margin:0}
 .h2row .btn{margin-left:auto}
+/* ---- CV de siembra ---- */
+.cvh{font-family:Geist,system-ui,sans-serif;font-size:12px;font-weight:600;letter-spacing:.06em;
+  text-transform:uppercase;color:var(--ink2);margin:0 0 2px}
+/* 30 casillas. En el celular entran 5 por fila y se tipea con el teclado
+   numérico; al completar una salta sola a la siguiente, que es lo que permite
+   cargar la cinta sin levantar la vista del surco. */
+.cvgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:8px}
+@media(min-width:620px){.cvgrid{grid-template-columns:repeat(10,1fr)}}
+.cvcel{position:relative}
+.cvcel i{position:absolute;top:2px;left:5px;font-style:normal;font-size:9px;
+  color:var(--ink3);font-family:'Geist Mono',monospace;pointer-events:none}
+.cvcel input{width:100%;padding:15px 4px 5px;text-align:center;border:1px solid var(--line);
+  border-radius:var(--r-sm);background:var(--panel);font-family:'Geist Mono',monospace;
+  font-size:15px;color:var(--ink)}
+.cvcel input:focus{outline:2px solid var(--g400);outline-offset:-1px;border-color:var(--g500)}
+.cvcel.mal input{border-color:var(--crit);background:#FDF3F1}
+.cvres{border:1px solid var(--line);border-radius:var(--r-lg);padding:14px 16px;background:var(--sand)}
+.cvres .big{display:flex;flex-wrap:wrap;gap:18px;align-items:baseline}
+.cvres .big div{min-width:92px}
+.cvres .big dt{font-size:11px;color:var(--ink3);letter-spacing:.05em;text-transform:uppercase}
+.cvres .big dd{margin:2px 0 0;font-family:'Geist Mono',monospace;font-size:21px;font-weight:600}
+.cvres .big dd small{font-size:12px;font-weight:400;color:var(--ink2)}
+.cvsem{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600}
+.cvsem.ok{background:#E7F0DA;color:#3F5B18}
+.cvsem.at{background:#FBF0D6;color:#7A5410}
+.cvsem.cr{background:#F7DFD9;color:#8A2C17}
+.cvdiag{margin-top:12px;font-size:13.5px;line-height:1.5}
+.cvdiag b{font-weight:600}
 .ambs{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:6px}
 .ambs button{font-family:inherit;padding:12px 8px;border:1px solid var(--line);
   border-radius:var(--r-sm);background:var(--panel);cursor:pointer;color:var(--ink2);text-align:center}
@@ -1137,7 +1165,7 @@ details summary{cursor:pointer;font-size:12px;color:var(--ink2);padding:4px 0}
 const SUPABASE_URL = window.SUPA_URL || "https://bnaurkovjdnclxtzvdsf.supabase.co";
 const SUPABASE_ANON_KEY = window.SUPA_KEY || "";
 const CAMPANIA = "26/27";
-const BUILD = "v85 · 14-12 · NDVI por lote";   // subí este número en cada cambio
+const BUILD = "v86 · 14-12 · CV de siembra";   // subí este número en cada cambio
 </script>
 
 <header><div class="hd">
@@ -1455,21 +1483,71 @@ const BUILD = "v85 · 14-12 · NDVI por lote";   // subí este número en cada c
 
 <!-- ===== SIEMBRA ===== -->
 <section id="s-siembra" style="display:none">
-  <div class="card">
-    <h2>Siembra</h2>
-    <p class="cap">Todavía no está desarrollada. Va a cargar el control a nivel semilla.</p>
-    <div class="pendiente">
-      <p>Lo que va a tener, según lo que ya se registra hoy:</p>
-      <ul>
-        <li>Semillas por metro lineal, real contra objetivo</li>
-        <li>Desvío de dosis en kg/ha o semillas/ha</li>
-        <li>Eficiencia de siembra, fina y gruesa</li>
-        <li>Profundidad y calidad de tapado</li>
-        <li>Hectáreas sembradas en el día y porcentaje de avance del lote</li>
-      </ul>
-      <p>El maestro de siembras ya está cargado, así que la densidad objetivo de cada
-         lote y variedad sale sola. Falta definir qué se mide a campo y con qué umbral.</p>
+  <div class="card" id="vPaso1">
+    <h2>Coeficiente de variación</h2>
+    <p class="cap">Tirá la cinta sobre el surco y anotá en qué centímetro cae cada semilla.
+      Con eso sale el espaciamiento, el CV, las plantas por hectárea y qué hay que corregir.</p>
+    <div class="loteseek">
+      <input id="vQLote" placeholder="Escribí el lote: P11, Q21, G04…" autocapitalize="characters" autocomplete="off">
+      <div id="vQRes" class="qres"></div>
     </div>
+  </div>
+
+  <div class="card" id="vPaso2" style="display:none">
+    <div class="sdtop">
+      <div id="vCtx" class="ctx" style="padding:0;border:0;background:none"></div>
+      <button class="btn sm" id="vOtro">Cambiar de lote</button>
+    </div>
+
+    <h3 class="cvh">Ambiente</h3>
+    <div class="ambs" id="vAmb">
+      <button data-amb="AP"><b>AP</b><span>alto potencial</span></button>
+      <button data-amb="MP"><b>MP</b><span>medio potencial</span></button>
+      <button data-amb="BP"><b>BP</b><span>bajo potencial</span></button>
+    </div>
+
+    <div class="form" style="margin-top:12px">
+      <div class="fld"><label>Objetivo (plantas/ha)</label>
+        <input type="text" inputmode="decimal" id="vObj" placeholder="–">
+        <small id="vObjNota" style="display:block;font-size:11px;color:var(--ink3);margin-top:3px"></small></div>
+      <div class="fld"><label>Ancho de surco (cm)</label>
+        <input type="text" inputmode="decimal" id="vAncho" value="52,5"></div>
+      <div class="fld"><label>Sembradora</label>
+        <input id="vMaq" list="dl-maq" placeholder="opcional"></div>
+      <div class="fld"><label>Momento</label>
+        <select id="vMom">
+          <option value="siembra">Siembra (semillas)</option>
+          <option value="V2">V2 (plantas logradas)</option>
+          <option value="V3">V3 (plantas logradas)</option>
+        </select></div>
+    </div>
+    <datalist id="dl-maq"></datalist>
+
+    <h3 class="cvh" style="margin-top:16px">Posición de cada semilla, en cm sobre la cinta</h3>
+    <p class="cap" style="margin-top:2px">La primera va en 0 y de ahí en adelante van creciendo.
+      No hace falta llenar las 30: con las que midas alcanza.</p>
+    <div class="cvgrid" id="vGrid"></div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px">
+      <button class="btn sm" id="vLimpiar">Borrar todo</button>
+      <button class="btn sm" id="vDeshacer">Borrar la última</button>
+    </div>
+
+    <div id="vCalc" style="margin-top:14px"></div>
+
+    <div class="fld" style="margin-top:14px"><label>Observaciones</label>
+      <textarea id="vNota" rows="2" placeholder="Velocidad, estado del lote, lo que haya que anotar."></textarea></div>
+    <button class="btn pri" id="vGuardar" style="margin-top:12px">Guardar medición</button>
+    <div id="vMsg"></div>
+  </div>
+
+  <div class="card" id="vTabla">
+    <div class="h2row"><h2>Mediciones de la campaña</h2>
+      <button class="btn sm" id="vXls">Descargar Excel</button></div>
+    <p class="cap" id="vCap"></p>
+    <div class="tw" style="max-height:460px;overflow-y:auto"><table id="tCV"><thead><tr>
+      <th>Fecha</th><th>Lote</th><th>Amb.</th><th>Momento</th><th>Sembradora</th>
+      <th>Espaciam.</th><th>CV</th><th>pl/ha</th><th>vs. obj.</th><th>Fallas</th><th>Dobles</th>
+    </tr></thead><tbody></tbody></table></div>
   </div>
   <div class="card">
     <h2>Lo que ya hay cargado</h2>
@@ -1618,7 +1696,7 @@ const BUILD = "v85 · 14-12 · NDVI por lote";   // subí este número en cada c
 const S={url:"",key:"",vals:[],mons:[],fotos:[],inds:[],occs:[],cats:[],
          lotes:[],siembras:[],riegos:[],umbrales:[],atlas:[],sdet:[],riegoSem:[],opers:[],geo:[],stdec:[],
          ndviPas:[],ndviAl:[],ndviBarb:[],ndviSerie:[],ndviCoh:[],
-         apl:[],presu:[],estim:[],
+         apl:[],presu:[],estim:[],cv:[],objPl:[],
          ch:{},sort:{},fotosPend:[],gps:null};
 const el=id=>document.getElementById(id);
 const hoyISO=()=>{const d=new Date();
@@ -1693,6 +1771,10 @@ async function cargar(){
     soft(`mon_stand_decision?select=*&campania=eq.${camp}&limit=3000`)
   ]);
   S.estim=await soft(`mon_estimaciones?select=*&campania=eq.${camp}&order=fecha.desc&limit=3000`);
+  [S.cv,S.objPl]=await Promise.all([
+    soft(`mon_cv?select=*&campania=eq.${camp}&order=fecha.desc,creado.desc&limit=2000`),
+    soft(`mon_objetivo_plantas?select=*&campania=eq.${camp}&limit=500`)
+  ]);
   // Ciclo terminado / cosechado por lote. Tabla compartida con Balance hídrico y el simulador de Protocolos.
   S.ciclo=await soft(`mon_ciclo?select=*&campania=eq.${camp}&limit=3000`);
   // NDVI Sentinel-2. Va aparte y con soft(): si el pipeline de Copernicus
@@ -5305,7 +5387,7 @@ function ir(v,sv){
   document.querySelectorAll("#subtabs button").forEach(b=>
     b.setAttribute("aria-selected", b.dataset.t===subvista));
   if(v==="home") pintarHome();
-  if(v==="siembra") tablaSiembra();
+  if(v==="siembra"){ tablaSiembra(); tablaCV(); vBuscar(); }
   if(v==="resumen"&&subvista==="campania") requestAnimationFrame(campania);
   if(v==="cosecha") tablaCosecha();
   if(v==="resumen"&&subvista==="salud") requestAnimationFrame(salud);
@@ -5517,6 +5599,300 @@ function tablaSiembra(){
     <td class="num">${r.densidad_obj?nf(r.densidad_obj,0):"–"}</td>
     <td>${esc(r.antecesor||"–")}${r.siembras>1?` <span style="color:var(--ink3);font-size:11px">${r.siembras} siembras</span>`:""}</td></tr>`).join("")
     :`<tr><td colspan="9"><div class="empty"><b>Sin maestro de siembras</b>Se carga con el script 05.</div></td></tr>`;
+}
+
+/* ==================== CV DE SIEMBRA ====================
+   Replica el cálculo de la planilla Desvio_CV, verificado contra sus 13
+   mediciones del 18/19: espaciamiento = promedio de las distancias entre
+   semillas consecutivas, desvío estándar MUESTRAL (n-1), CV = desvío sobre
+   espaciamiento, y plantas/ha = 10.000 / (espaciamiento_m x ancho_surco_m).
+
+   Se agrega lo que el CV solo no dice: qué proporción de los espacios son
+   fallas (hueco de más de 1,5 espacios teóricos, semilla que no cayó) y
+   cuáles dobles (menos de medio teórico, dos juntas). Un CV de 30 por fallas
+   y uno de 30 por dobles se arreglan de maneras opuestas.
+   =============================================================== */
+const CV_CEL=30;
+const CV_UMB={ok:20, at:30};        // <=20 bien · 20-30 atención · >30 corregir
+const V={lote:null,ctx:null,amb:null,pos:Array(CV_CEL).fill("")};
+
+function cvCalc(posiciones, anchoCm, objetivo){
+  const p=posiciones.map(x=>pf(x)).filter(v=>isFinite(v));
+  if(p.length<3) return null;
+  const esp=[]; for(let i=1;i<p.length;i++) esp.push(p[i]-p[i-1]);
+  if(esp.some(e=>e<=0)) return {error:"Las posiciones tienen que ir creciendo: cada semilla más lejos que la anterior."};
+  const n=esp.length;
+  const med=esp.reduce((a,b)=>a+b,0)/n;
+  const sd=n>1?Math.sqrt(esp.reduce((a,b)=>a+(b-med)**2,0)/(n-1)):0;
+  const cv=med>0?sd/med*100:null;
+  const plha=(med>0&&anchoCm>0)?10000/((med/100)*(anchoCm/100)):null;
+  // El espacio teórico sale del objetivo si está cargado; si no, del promedio
+  // medido, que al menos permite ver si la siembra es despareja contra sí misma.
+  const teo=(objetivo>0&&anchoCm>0)?10000/(objetivo*(anchoCm/100))*100:med;
+  const fallas=esp.filter(e=>e>1.5*teo).length;
+  const dobles=esp.filter(e=>e<=0.5*teo).length;
+  return {semillas:p.length, espacios:n, esp:med, sd, cv, plha, teo,
+          fallas, dobles, fallas_pct:fallas/n*100, dobles_pct:dobles/n*100,
+          dif:(objetivo>0&&plha!=null)?(plha-objetivo)/objetivo*100:null,
+          conObjetivo:objetivo>0};
+}
+
+const cvNivel=cv=>cv==null?null:cv<=CV_UMB.ok?"ok":cv<=CV_UMB.at?"at":"cr";
+const cvTxt={ok:"distribución pareja",at:"desuniforme",cr:"muy desuniforme"};
+
+// El diagnóstico es lo que convierte el número en una decisión: separa el
+// problema de distribución (CV) del de dosis (plantas/ha contra objetivo),
+// porque se corrigen en lugares distintos de la máquina.
+function cvDiagnostico(R){
+  const n=cvNivel(R.cv), out=[];
+  if(n==="ok") out.push(`<b>Distribución correcta.</b> Con CV ${nf(R.cv,1)} % el surco está parejo.`);
+  else if(n==="at") out.push(`<b>Distribución desuniforme.</b> CV ${nf(R.cv,1)} %, por encima de ${CV_UMB.ok} %.`);
+  else out.push(`<b>Distribución muy desuniforme.</b> CV ${nf(R.cv,1)} %, más del ${CV_UMB.at} %.`);
+
+  if(n!=="ok"){
+    const f=R.fallas_pct, d=R.dobles_pct;
+    if(f>=10&&f>=d*1.5)
+      out.push(`Manda la <b>falla</b>: ${nf(f,0)} % de los espacios son huecos de más de un espacio y medio.
+        Mirá el vacío del distribuidor, el disco y la velocidad de avance — a más velocidad, más saltea.`);
+    else if(d>=10&&d>=f*1.5)
+      out.push(`Manda el <b>doble</b>: ${nf(d,0)} % de los espacios son semillas casi pegadas.
+        Suele ser exceso de vacío o disco de alvéolo grande para el calibre que estás sembrando.`);
+    else if(f>=8||d>=8)
+      out.push(`Hay <b>fallas (${nf(f,0)} %) y dobles (${nf(d,0)} %)</b> a la vez: eso apunta al disco
+        o al expulsor más que a la regulación del vacío.`);
+    else
+      out.push(`No domina ni la falla ni el doble: la dispersión está repartida, más propia de
+        rebote en el tubo de bajada o de piso desparejo que del dosificador.`);
+  }
+
+  if(R.conObjetivo&&R.dif!=null){
+    const a=Math.abs(R.dif);
+    if(a<=5) out.push(`La densidad está en el objetivo (${R.dif>0?"+":""}${nf(R.dif,1)} %).`);
+    else out.push(`La densidad está <b>${R.dif>0?"por encima":"por debajo"}</b> del objetivo
+      en ${nf(a,1)} %: ${nf(R.plha,0)} contra ${nf(R.objetivo,0)} pl/ha.
+      Eso es dosificación, se corrige cambiando la relación de transmisión, no el vacío.`);
+  } else {
+    out.push(`Sin objetivo cargado para este ambiente no se puede juzgar la densidad, solo la distribución.`);
+  }
+
+  const grave = n==="cr" || (R.conObjetivo&&R.dif!=null&&Math.abs(R.dif)>10);
+  out.push(grave
+    ? `<b>Conviene parar y regular</b> antes de seguir sembrando el lote.`
+    : n==="at"
+      ? `Se puede seguir, pero vale la pena revisar la máquina en la próxima recarga.`
+      : `Se puede seguir así.`);
+  return out.join(" ");
+}
+
+function cvObjetivoDe(cultivo, amb){
+  if(!cultivo||!amb) return null;
+  const o=(S.objPl||[]).find(x=>K(x.cultivo)===K(cultivo)&&x.ambiente===amb);
+  return o?Number(o.pl_ha):null;
+}
+
+function vGrid(){
+  el("vGrid").innerHTML=V.pos.map((v,i)=>
+    `<div class="cvcel"><i>${i+1}</i>
+      <input type="text" inputmode="decimal" data-i="${i}" value="${esc(v)}"
+             aria-label="semilla ${i+1}"></div>`).join("");
+  el("vGrid").querySelectorAll("input").forEach(inp=>{
+    inp.oninput=()=>{V.pos[+inp.dataset.i]=inp.value; vCalcPintar();};
+    // Enter pasa a la siguiente casilla: a campo se carga de corrido.
+    inp.onkeydown=e=>{
+      if(e.key==="Enter"){e.preventDefault();
+        const n=el("vGrid").querySelector(`input[data-i="${+inp.dataset.i+1}"]`);
+        if(n){n.focus();n.select();}}
+    };
+  });
+}
+
+function vCalcPintar(){
+  const obj=pf(el("vObj")?.value), ancho=pf(el("vAncho")?.value);
+  const R=cvCalc(V.pos, isFinite(ancho)?ancho:52.5, isFinite(obj)?obj:null);
+  const box=el("vCalc");
+  // marcar en rojo las casillas que rompen el orden creciente
+  const nums=V.pos.map(x=>pf(x));
+  let ult=-Infinity;
+  el("vGrid").querySelectorAll(".cvcel").forEach((c,i)=>{
+    const v=nums[i]; let mal=false;
+    if(isFinite(v)){ if(v<=ult) mal=true; else ult=v; }
+    c.classList.toggle("mal",mal);
+  });
+  if(!R){ box.innerHTML=`<div class="leyenda">Cargá al menos tres posiciones para que salga el cálculo.</div>`; return; }
+  if(R.error){ box.innerHTML=`<div class="leyenda" style="color:var(--crit)">${R.error}</div>`; return; }
+  R.objetivo=isFinite(obj)?obj:null;
+  const n=cvNivel(R.cv);
+  box.innerHTML=`<div class="cvres">
+    <div class="big">
+      <div><dt>CV</dt><dd>${nf(R.cv,1)} <small>%</small></dd></div>
+      <div><dt>Espaciamiento</dt><dd>${nf(R.esp,1)} <small>cm</small></dd></div>
+      <div><dt>Plantas</dt><dd>${nf(R.plha,0)} <small>/ha</small></dd></div>
+      ${R.dif!=null?`<div><dt>vs. objetivo</dt><dd>${R.dif>0?"+":""}${nf(R.dif,1)} <small>%</small></dd></div>`:""}
+      <div><dt>Fallas / dobles</dt><dd>${nf(R.fallas_pct,0)} <small>/</small> ${nf(R.dobles_pct,0)} <small>%</small></dd></div>
+    </div>
+    <div style="margin-top:10px"><span class="cvsem ${n}">${cvTxt[n]}</span>
+      <span style="font-size:12px;color:var(--ink3);margin-left:8px">
+        ${R.semillas} semillas · ${R.espacios} espacios · desvío ${nf(R.sd,1)} cm</span></div>
+    <div class="cvdiag">${cvDiagnostico(R)}</div>
+  </div>`;
+}
+
+function vBuscar(){
+  const q=el("vQLote").value.trim().toUpperCase(), sb=idxSiembra(), box=el("vQRes");
+  let L=Object.values(sb);
+  if(q) L=L.filter(x=>String(x.lote).toUpperCase().includes(q));
+  L.sort((a,b)=>{const A=String(a.lote).toUpperCase(),B=String(b.lote).toUpperCase();
+    return (A.startsWith(q)?0:1)-(B.startsWith(q)?0:1)||A.localeCompare(B,"es");});
+  const top=L.slice(0,12);
+  box.innerHTML=top.length?top.map(x=>`<button data-lote="${esc(x.lote)}"><b>${esc(x.lote)}</b>
+      <small>${esc(x.cultivo||"sin cultivo")}${x.ha?" · "+nf(x.ha,0)+" ha":""}</small></button>`).join("")
+      +(L.length>top.length?`<div class="mas">y ${L.length-top.length} más</div>`:"")
+    :`<div class="mas">Ningún lote coincide con “${esc(q)}”.</div>`;
+  box.querySelectorAll("button").forEach(b=>b.onclick=()=>vElegir(b.dataset.lote));
+}
+
+function vElegir(lote){
+  V.lote=lote; V.amb=null; V.pos=Array(CV_CEL).fill("");
+  const sb=sbDe(lote)||{}; V.ctx=sb;
+  el("vCtx").innerHTML=`
+    <div class="lot">${esc(lote)}<small>${esc(sb.sistema||"sistema sin dato")}${sb.seccion?" · sección "+esc(sb.seccion):""}</small></div>
+    <dl>
+      <div><dt>Cultivo</dt><dd>${esc(sb.cultivo||"–")}</dd></div>
+      <div><dt>Variedad</dt><dd>${esc(sb.variedad||"–")}</dd></div>
+      <div><dt>Superficie</dt><dd class="mono">${nf(sb.ha,0)} ha</dd></div>
+      <div><dt>Siembra</dt><dd class="mono">${fd(sb.fecha_siembra)}</dd></div>
+    </dl>`;
+  el("vAmb").querySelectorAll("button").forEach(b=>b.classList.remove("on"));
+  el("vObj").value=""; el("vObjNota").textContent="";
+  el("vNota").value=""; vMsg("");
+  el("vPaso1").style.display="none"; el("vPaso2").style.display="";
+  vGrid(); vCalcPintar();
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+
+function vObjetivo(){
+  const cult=V.ctx?.cultivo, o=cvObjetivoDe(cult,V.amb);
+  const nota=el("vObjNota");
+  if(o!=null){ el("vObj").value=String(o).replace(".",",");
+    nota.textContent=`Objetivo cargado para ${cult} en ${V.amb}.`; }
+  else { el("vObj").value="";
+    nota.textContent=V.amb?`No hay objetivo cargado para ${cult||"este cultivo"} en ${V.amb}. Escribilo a mano si lo sabés.`:""; }
+  vCalcPintar();
+}
+
+const vMsg=(t,k)=>{el("vMsg").innerHTML=t?`<div class="msg ${k||""}">${t}</div>`:"";};
+
+async function vGuardar(){
+  if(!V.lote) return vMsg("Elegí un lote.","err");
+  if(!V.amb)  return vMsg("Marcá el ambiente: AP, MP o BP.","err");
+  const obj=pf(el("vObj").value), ancho=pf(el("vAncho").value);
+  if(!isFinite(ancho)||ancho<=0) return vMsg("Falta el ancho de surco.","err");
+  const R=cvCalc(V.pos, ancho, isFinite(obj)?obj:null);
+  if(!R)       return vMsg("Cargá al menos tres posiciones.","err");
+  if(R.error)  return vMsg(R.error,"err");
+  R.objetivo=isFinite(obj)?obj:null;
+
+  el("vGuardar").disabled=true; vMsg("Guardando…","ok");
+  try{
+    const pos=V.pos.map(x=>pf(x)).filter(v=>isFinite(v)).sort((a,b)=>a-b);
+    await api("mon_cv",{method:"POST",prefer:"return=minimal",body:JSON.stringify([{
+      lote:V.lote, campania:CAMPANIA, cultivo:V.ctx?.cultivo||null,
+      ambiente:V.amb, momento:el("vMom").value, fecha:hoyISO(),
+      maquina:el("vMaq").value.trim()||null,
+      ancho_surco_cm:ancho, objetivo_pl_ha:isFinite(obj)?obj:null,
+      posiciones:pos, espacios:R.espacios,
+      espaciamiento_cm:+R.esp.toFixed(2), desvio_cm:+R.sd.toFixed(3),
+      cv_pct:+R.cv.toFixed(2), pl_ha:Math.round(R.plha),
+      dif_pct:R.dif!=null?+R.dif.toFixed(2):null,
+      fallas_pct:+R.fallas_pct.toFixed(1), dobles_pct:+R.dobles_pct.toFixed(1),
+      scouter:YO?.nombre||null, operador_id:YO?.id??null,
+      nota:el("vNota").value.trim()||null,
+      lat:S.gps?.lat??null, lon:S.gps?.lon??null}])});
+    S.cv=await soft(`mon_cv?select=*&campania=eq.${encodeURIComponent(CAMPANIA)}&order=fecha.desc,creado.desc&limit=2000`)||[];
+    tablaCV();
+    vCartel(R);
+    V.pos=Array(CV_CEL).fill(""); vGrid(); vCalcPintar();
+    el("vNota").value="";
+    vMsg(`Medición de ${V.lote} guardada.`,"ok");
+  }catch(e){
+    vMsg("No se pudo guardar: "+(e.message||e),"err");
+  }finally{ el("vGuardar").disabled=false; }
+}
+
+// Cartel de decisión apenas se envía, que es lo que se mira a pie de máquina.
+function vCartel(R){
+  const n=cvNivel(R.cv);
+  const tit={ok:"Seguir así",at:"Revisar en la próxima recarga",cr:"Parar y regular"}[n];
+  document.getElementById("cvModal")?.remove();
+  document.body.insertAdjacentHTML("beforeend",`
+    <div class="expback" id="cvModal"><div class="expmodal" role="dialog" aria-label="Resultado de la medición" style="max-width:520px">
+      <div class="exphead">
+        <div><span class="cvsem ${n}">${cvTxt[n]}</span>
+          <h2 style="margin:8px 0 0">${tit}</h2></div>
+        <button class="expx" id="cvCerrarX" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="expbody">
+        <div class="cvres" style="border:0;padding:0;background:none">
+          <div class="big">
+            <div><dt>CV</dt><dd>${nf(R.cv,1)} <small>%</small></dd></div>
+            <div><dt>Plantas</dt><dd>${nf(R.plha,0)} <small>/ha</small></dd></div>
+            ${R.dif!=null?`<div><dt>vs. objetivo</dt><dd>${R.dif>0?"+":""}${nf(R.dif,1)} <small>%</small></dd></div>`:""}
+            <div><dt>Fallas / dobles</dt><dd>${nf(R.fallas_pct,0)} <small>/</small> ${nf(R.dobles_pct,0)} <small>%</small></dd></div>
+          </div>
+          <div class="cvdiag">${cvDiagnostico(R)}</div>
+        </div>
+        <button class="btn pri" id="cvCerrar" style="margin-top:16px;width:100%">Entendido</button>
+      </div>
+    </div></div>`);
+  const cerrar=()=>document.getElementById("cvModal")?.remove();
+  el("cvCerrar").onclick=cerrar; el("cvCerrarX").onclick=cerrar;
+  document.getElementById("cvModal").onclick=e=>{if(e.target.id==="cvModal")cerrar();};
+}
+
+function tablaCV(){
+  const L=(S.cv||[]);
+  el("vCap").textContent=L.length
+    ? `${L.length} ${L.length===1?"medición":"mediciones"} · CV hasta ${CV_UMB.ok} % parejo, hasta ${CV_UMB.at} % desuniforme, más de ${CV_UMB.at} % a corregir.`
+    : "Todavía no hay mediciones cargadas.";
+  el("tCV").querySelector("tbody").innerHTML=L.length?L.map(r=>{
+    const n=cvNivel(Number(r.cv_pct));
+    return `<tr>
+      <td class="mono">${fd(r.fecha)}</td>
+      <td class="mono"><b>${esc(r.lote)}</b></td>
+      <td class="mono">${esc(r.ambiente||"–")}</td>
+      <td>${esc(r.momento||"–")}</td>
+      <td>${esc(r.maquina||"–")}</td>
+      <td class="num">${nf(r.espaciamiento_cm,1)}</td>
+      <td class="num"><span class="cvsem ${n}">${nf(r.cv_pct,1)} %</span></td>
+      <td class="num">${nf(r.pl_ha,0)}</td>
+      <td class="num">${r.dif_pct!=null?(r.dif_pct>0?"+":"")+nf(r.dif_pct,1)+" %":"–"}</td>
+      <td class="num">${nf(r.fallas_pct,0)} %</td>
+      <td class="num">${nf(r.dobles_pct,0)} %</td></tr>`;}).join("")
+    :`<tr><td colspan="11"><div class="empty"><b>Sin mediciones</b>
+       Entrá por Siembra, elegí el lote y cargá la cinta.</div></td></tr>`;
+}
+
+function excelCV(){
+  if(typeof XLSX==="undefined") return alert("No se pudo cargar la librería de Excel.");
+  const L=(S.cv||[]); if(!L.length) return alert("Todavía no hay mediciones para exportar.");
+  const sb=idxSiembra();
+  const filas=L.map(r=>{const g=sb[K(r.lote)]||{};
+    return {Fecha:r.fecha, Lote:r.lote, Sección:g.seccion||seccion(r.lote), Sistema:g.sistema||"",
+      Cultivo:r.cultivo||g.cultivo||"", Variedad:g.variedad||"", Ambiente:r.ambiente,
+      Momento:r.momento, Sembradora:r.maquina||"",
+      "Ancho surco (cm)":r.ancho_surco_cm, "Semillas":(r.posiciones||[]).length,
+      Espacios:r.espacios, "Espaciamiento (cm)":r.espaciamiento_cm, "Desvío (cm)":r.desvio_cm,
+      "CV (%)":r.cv_pct, "Plantas/ha":r.pl_ha, "Objetivo pl/ha":r.objetivo_pl_ha,
+      "Dif vs objetivo (%)":r.dif_pct, "Fallas (%)":r.fallas_pct, "Dobles (%)":r.dobles_pct,
+      Midió:r.scouter||"", Nota:r.nota||"",
+      Posiciones:(r.posiciones||[]).join(" ")};});
+  const wb=XLSX.utils.book_new();
+  const ws=XLSX.utils.json_to_sheet(filas);
+  ws["!cols"]=Object.keys(filas[0]).map(k=>({wch:Math.min(46,Math.max(k.length+2,
+    ...filas.slice(0,300).map(d=>String(d[k]??"").length+2)))}));
+  ws["!autofilter"]={ref:ws["!ref"]}; ws["!freeze"]={xSplit:0,ySplit:1};
+  XLSX.utils.book_append_sheet(wb,ws,"CV de siembra");
+  XLSX.writeFile(wb,`CV_siembra_FT_${CAMPANIA.replace("/","-")}_${new Date().toISOString().slice(0,10)}.xlsx`);
 }
 
 /* =========================== cosecha =========================== */
@@ -6109,6 +6485,31 @@ el("cOtro").onclick=e=>{e.preventDefault();
   el("cPaso2").style.display="none";el("cPaso1").style.display="";
   el("cQLote").value="";cBuscar();};
 document.querySelectorAll(".xlsCos").forEach(b=>b.onclick=e=>{e.preventDefault();excelCosecha();});
+
+/* ---- CV de siembra ---- */
+el("vQLote").addEventListener("input",vBuscar);
+el("vQLote").addEventListener("keydown",e=>{
+  if(e.key!=="Enter")return;
+  const b=el("vQRes").querySelector("button");
+  if(b) b.click(); else if(el("vQLote").value.trim()) vElegir(el("vQLote").value.trim().toUpperCase());
+});
+el("vOtro").onclick=e=>{e.preventDefault();
+  V.lote=null; V.amb=null; V.pos=Array(CV_CEL).fill(""); vMsg("");
+  el("vPaso2").style.display="none"; el("vPaso1").style.display="";
+  el("vQLote").value=""; vBuscar();};
+el("vAmb").querySelectorAll("[data-amb]").forEach(b=>b.onclick=()=>{
+  V.amb=b.dataset.amb;
+  el("vAmb").querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));
+  vObjetivo();});
+el("vObj").addEventListener("input",vCalcPintar);
+el("vAncho").addEventListener("input",vCalcPintar);
+el("vLimpiar").onclick=e=>{e.preventDefault(); V.pos=Array(CV_CEL).fill(""); vGrid(); vCalcPintar();};
+el("vDeshacer").onclick=e=>{e.preventDefault();
+  for(let i=V.pos.length-1;i>=0;i--) if(String(V.pos[i]).trim()!==""){V.pos[i]="";break;}
+  vGrid(); vCalcPintar();};
+el("vGuardar").onclick=e=>{e.preventDefault(); vGuardar();};
+el("vXls").onclick=e=>{e.preventDefault(); excelCV();};
+
 el("cQLote").addEventListener("input",cBuscar);
 el("cQLote").addEventListener("keydown",e=>{
   if(e.key!=="Enter")return;
