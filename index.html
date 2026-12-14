@@ -1137,7 +1137,7 @@ details summary{cursor:pointer;font-size:12px;color:var(--ink2);padding:4px 0}
 const SUPABASE_URL = window.SUPA_URL || "https://bnaurkovjdnclxtzvdsf.supabase.co";
 const SUPABASE_ANON_KEY = window.SUPA_KEY || "";
 const CAMPANIA = "26/27";
-const BUILD = "v84 · 14-12 · verano en curso";   // subí este número en cada cambio
+const BUILD = "v85 · 14-12 · NDVI por lote";   // subí este número en cada cambio
 </script>
 
 <header><div class="hd">
@@ -1415,7 +1415,8 @@ const BUILD = "v84 · 14-12 · verano en curso";   // subí este número en cada
     <h2>Lotes fuera de rango</h2>
     <p class="cap" id="sdCapAl"></p>
     <div class="tw"><table id="tSalud"><thead><tr>
-      <th>Lote</th><th>Cultivo</th><th>Secc.</th><th>Días</th><th>ha</th>
+      <th>Lote</th><th>Cultivo</th><th>Secc.</th><th title="días desde la siembra">DDS</th><th>ha</th>
+      <th title="antigüedad de la imagen usada">Imagen</th>
       <th>NDVI</th><th>Sus pares</th><th>Desvío</th><th>Patrón</th>
     </tr></thead><tbody></tbody></table></div>
   </div>
@@ -2942,6 +2943,10 @@ function mapa(destino){
       // comparado
       if(nd?._barb) return {fill:"#DCD8C6",op:dentro?.5:.16,act:true,
         txt:`${nom}\nbarbecho, no entra en la comparación\nNDVI ${nf(val,2)}`};
+      // Recién sembrado: el índice mide rastrojo y suelo, no el cultivo, así
+      // que compararlo contra sus pares da un rojo que no significa nada.
+      if(nd?.nivel==="temprano") return {fill:"#E4E6D8",op:dentro?.55:.18,act:true,
+        txt:`${nom}\nrecién sembrado (${nd.dds} días), todavía no se compara\nNDVI ${nf(val,2)}`};
       const d=nd?.desvio_iqr;
       if(d==null) return {fill:"#EDEAE0",op:.4,act:true,
         txt:`${nom}\nNDVI ${nf(val,2)}\nsin cohorte: menos de 5 lotes del cultivo`};
@@ -3414,7 +3419,9 @@ function salud(){
   const alertas=S.ndviAl.filter(a=>a.nivel==="critico"||a.nivel==="atencion")
     .sort((a,b)=>Number(a.desvio_iqr)-Number(b.desvio_iqr));
   const haAl=alertas.reduce((a,r)=>a+Number(r.ha_sembrada||0),0);
-  const esFechaAl=S.ndviAl[0]?.fecha===sdFecha;
+  // Cada lote trae ahora SU última pasada sin nubes, así que las alertas ya no
+  // comparten una fecha. Lo que se muestra es la antigüedad del lote más viejo.
+  const diasAl=S.ndviAl.length?Math.max(...S.ndviAl.map(a=>Number(a.dias)||0)):null;
 
   // --- KPIs ---
   el("kpisSalud").innerHTML=[
@@ -3456,11 +3463,14 @@ function salud(){
   }
 
   // --- tabla de alertas ---
-  el("sdCapAl").innerHTML=esFechaAl
-    ? `Ordenados por desvío contra su cohorte, no por NDVI. Un lote nuevo con índice bajo
-       es normal; uno viejo por debajo de sus pares, no. <b>RIC</b> = rangos intercuartiles.`
-    : `Las alertas se calculan sobre la última fecha con la finca completa
-       (${fd(S.ndviAl[0]?.fecha)}), no sobre la que estás mirando.`;
+  el("sdCapAl").innerHTML=
+    `Ordenados por desvío contra su cohorte, no por NDVI. Un lote nuevo con índice bajo
+     es normal; uno viejo por debajo de sus pares, no. <b>RIC</b> = rangos intercuartiles.
+     Cada lote usa su última pasada sin nubes${diasAl!=null?`, la más vieja de hace ${diasAl} días`:""};
+     la columna <b>imagen</b> dice cuánto hace de cada una.${(()=>{
+       const t=S.ndviAl.filter(a=>a.nivel==="temprano");
+       return t.length?` Quedan afuera ${t.length} lotes con menos de 25 días de sembrados:
+         ahí el índice todavía mide rastrojo y suelo, no el cultivo.`:"";})()}`;
   const tb=el("tSalud"); tb.classList.add("tsal");
   tb.querySelector("tbody").innerHTML=alertas.length?alertas.map(a=>`
     <tr>
@@ -3469,6 +3479,7 @@ function salud(){
       <td>${esc(a.seccion||"")}</td>
       <td>${a.dds??""}</td>
       <td>${nf(a.ha_sembrada,0)}</td>
+      <td title="${fd(a.fecha)}">${a.dias!=null?`hace ${a.dias} d`:""}</td>
       <td>${nf(a.ndvi_medio,2)}</td>
       <td>${nf(a.coh_mediana,2)}</td>
       <td class="${Number(a.desvio_iqr)<0?"neg":"pos"}">${Number(a.desvio_iqr)>0?"+":""}${nf(a.desvio_iqr,1)}</td>
@@ -3476,7 +3487,7 @@ function salud(){
             ?'<span class="pill atencion">por manchones</span>'
             :'<span class="pill na">parejo</span>'}</td>
     </tr>`).join("")
-    :`<tr><td colspan="9"><div class="empty"><b>Ningún lote fuera de rango</b>
+    :`<tr><td colspan="10"><div class="empty"><b>Ningún lote fuera de rango</b>
        Todos están dentro de lo esperable para su cultivo y edad.</div></td></tr>`;
 
   // --- curva de cohortes ---
@@ -3500,8 +3511,10 @@ function salud(){
     B[b.estado_ndvi].n++; B[b.estado_ndvi].ha+=Number(b.ha_gis||0); haB+=Number(b.ha_gis||0);});
   const ORD=[["limpio","var(--g500)"],["algo de verde","#9BB544"],
              ["sucio","#D19B22"],["muy sucio","var(--crit)"]];
+  const diasB=S.ndviBarb.length?Math.round(S.ndviBarb.reduce((a,b)=>a+(Number(b.dias)||0),0)/S.ndviBarb.length):null;
   el("sdCapBarb").innerHTML=`Lotes sin siembra 26/27. El NDVI detecta cobertura verde,
-    que en un barbecho es enmalezamiento.`;
+    que en un barbecho es enmalezamiento.${diasB!=null
+      ?` Cada lote con su última pasada sin nubes, de hace ${diasB} días en promedio.`:""}`;
   // --- visor de lote ---
   const conDato=[...new Set(serie.map(r=>r.lote))].sort();
   if(!sdLoteSel||!conDato.includes(sdLoteSel))
