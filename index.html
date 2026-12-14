@@ -1165,7 +1165,7 @@ details summary{cursor:pointer;font-size:12px;color:var(--ink2);padding:4px 0}
 const SUPABASE_URL = window.SUPA_URL || "https://bnaurkovjdnclxtzvdsf.supabase.co";
 const SUPABASE_ANON_KEY = window.SUPA_KEY || "";
 const CAMPANIA = "26/27";
-const BUILD = "v86 · 14-12 · CV de siembra";   // subí este número en cada cambio
+const BUILD = "v87 · 14-12 · objetivos por ambiente";   // subí este número en cada cambio
 </script>
 
 <header><div class="hd">
@@ -1510,6 +1510,9 @@ const BUILD = "v86 · 14-12 · CV de siembra";   // subí este número en cada c
       <div class="fld"><label>Objetivo (plantas/ha)</label>
         <input type="text" inputmode="decimal" id="vObj" placeholder="–">
         <small id="vObjNota" style="display:block;font-size:11px;color:var(--ink3);margin-top:3px"></small></div>
+      <div class="fld" id="vPgFld" style="display:none"><label>Poder germinativo</label>
+        <input type="text" inputmode="decimal" id="vPg" placeholder="0,85">
+        <small style="display:block;font-size:11px;color:var(--ink3);margin-top:3px">De la partida del lote. Cambia el objetivo en semillas.</small></div>
       <div class="fld"><label>Ancho de surco (cm)</label>
         <input type="text" inputmode="decimal" id="vAncho" value="52,5"></div>
       <div class="fld"><label>Sembradora</label>
@@ -5684,10 +5687,22 @@ function cvDiagnostico(R){
   return out.join(" ");
 }
 
-function cvObjetivoDe(cultivo, amb){
+// El objetivo se declara en PLANTAS logradas, pero midiendo con la cinta en
+// siembra lo que se cuenta son SEMILLAS. Compararlas contra un objetivo de
+// plantas da siempre de más, porque todavía no actuó el PG ni la pérdida de
+// implantación. En momento "siembra" el objetivo se lleva a semillas:
+//     semillas = plantas / (coef. de logro x PG)
+// Si falta alguno de los dos coeficientes no se inventa: se usa el objetivo de
+// plantas y el formulario avisa que la comparación no es pareja.
+function cvObjetivoDe(cultivo, amb, momento, pgManual){
   if(!cultivo||!amb) return null;
   const o=(S.objPl||[]).find(x=>K(x.cultivo)===K(cultivo)&&x.ambiente===amb);
-  return o?Number(o.pl_ha):null;
+  if(!o) return null;
+  const pl=Number(o.pl_ha);
+  if(momento!=="siembra") return {valor:pl, base:"plantas", pl, o};
+  const cl=Number(o.coef_logro), pg=isFinite(pgManual)&&pgManual>0?pgManual:Number(o.pg);
+  if(cl>0&&pg>0) return {valor:pl/(cl*pg), base:"semillas", pl, cl, pg, o};
+  return {valor:pl, base:"plantas-sin-coef", pl, o};
 }
 
 function vGrid(){
@@ -5771,12 +5786,24 @@ function vElegir(lote){
 }
 
 function vObjetivo(){
-  const cult=V.ctx?.cultivo, o=cvObjetivoDe(cult,V.amb);
-  const nota=el("vObjNota");
-  if(o!=null){ el("vObj").value=String(o).replace(".",",");
-    nota.textContent=`Objetivo cargado para ${cult} en ${V.amb}.`; }
-  else { el("vObj").value="";
-    nota.textContent=V.amb?`No hay objetivo cargado para ${cult||"este cultivo"} en ${V.amb}. Escribilo a mano si lo sabés.`:""; }
+  const cult=V.ctx?.cultivo, mom=el("vMom").value, pgM=pf(el("vPg").value);
+  const r=cvObjetivoDe(cult,V.amb,mom,pgM);
+  const nota=el("vObjNota"), fPg=el("vPgFld");
+  if(!r){ el("vObj").value="";
+    nota.textContent=V.amb?`No hay objetivo cargado para ${cult||"este cultivo"} en ${V.amb}. Escribilo a mano si lo sabés.`:"";
+    fPg.style.display="none"; vCalcPintar(); return; }
+  el("vObj").value=String(Math.round(r.valor));
+  if(r.base==="semillas"){
+    fPg.style.display="";
+    if(!el("vPg").value) el("vPg").value=String(r.pg).replace(".",",");
+    nota.textContent=`${nf(r.pl,0)} plantas/ha ÷ (logro ${r.cl} × PG ${String(r.pg).replace(".",",")}) = ${nf(r.valor,0)} semillas/ha.`;
+  } else if(r.base==="plantas-sin-coef"){
+    fPg.style.display="none";
+    nota.textContent=`Objetivo de ${nf(r.pl,0)} plantas/ha. Sin coeficiente de logro ni PG cargados no se puede pasar a semillas, así que estás contando semillas contra un objetivo de plantas.`;
+  } else {
+    fPg.style.display="none";
+    nota.textContent=`${nf(r.pl,0)} plantas/ha objetivo para ${cult} en ${V.amb}.`;
+  }
   vCalcPintar();
 }
 
@@ -5800,6 +5827,7 @@ async function vGuardar(){
       ambiente:V.amb, momento:el("vMom").value, fecha:hoyISO(),
       maquina:el("vMaq").value.trim()||null,
       ancho_surco_cm:ancho, objetivo_pl_ha:isFinite(obj)?obj:null,
+      pg:(()=>{const g=pf(el("vPg").value);return (el("vPgFld").style.display!=="none"&&isFinite(g))?g:null;})(),
       posiciones:pos, espacios:R.espacios,
       espaciamiento_cm:+R.esp.toFixed(2), desvio_cm:+R.sd.toFixed(3),
       cv_pct:+R.cv.toFixed(2), pl_ha:Math.round(R.plha),
@@ -6503,6 +6531,8 @@ el("vAmb").querySelectorAll("[data-amb]").forEach(b=>b.onclick=()=>{
   vObjetivo();});
 el("vObj").addEventListener("input",vCalcPintar);
 el("vAncho").addEventListener("input",vCalcPintar);
+el("vMom").addEventListener("change",()=>{el("vPg").value=""; vObjetivo();});
+el("vPg").addEventListener("input",vObjetivo);
 el("vLimpiar").onclick=e=>{e.preventDefault(); V.pos=Array(CV_CEL).fill(""); vGrid(); vCalcPintar();};
 el("vDeshacer").onclick=e=>{e.preventDefault();
   for(let i=V.pos.length-1;i>=0;i--) if(String(V.pos[i]).trim()!==""){V.pos[i]="";break;}
