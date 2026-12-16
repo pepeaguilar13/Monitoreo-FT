@@ -1193,6 +1193,13 @@ details summary{cursor:pointer;font-size:12px;color:var(--ink2);padding:4px 0}
 /* ── Preguntar ──────────────────────────────────────────────────────────
    Responde con lo que ya está cargado en el teléfono: sin vueltas al
    servidor, sin costo y sin señal. */
+
+.avisito{position:fixed;left:50%;transform:translate(-50%,14px);z-index:10001;
+  bottom:calc(112px + env(safe-area-inset-bottom));max-width:min(88vw,380px);
+  background:var(--tinta);color:#F4F2EA;padding:11px 16px;border-radius:14px;
+  font-size:13.5px;line-height:1.4;text-align:center;opacity:0;transition:.2s;
+  box-shadow:0 10px 30px -8px rgba(0,0,0,.5)}
+.avisito.ir{opacity:1;transform:translate(-50%,0)}
 .pregBtn{position:fixed;right:14px;z-index:60;width:54px;height:54px;border-radius:50%;
   border:0;cursor:pointer;background:var(--g700);color:#F4F2EA;display:grid;place-items:center;
   bottom:calc(104px + env(safe-area-inset-bottom));
@@ -1567,7 +1574,7 @@ body.sin-dock{padding-bottom:0}
 const SUPABASE_URL = window.SUPA_URL || "https://bnaurkovjdnclxtzvdsf.supabase.co";
 const SUPABASE_ANON_KEY = window.SUPA_KEY || "";
 const CAMPANIA = "26/27";
-const BUILD = "v102 · 16-12 · fechas al revés";   // subí este número en cada cambio
+const BUILD = "v103 · 16-12 · arranque y Campaña";   // subí este número en cada cambio
 </script>
 
 <header><div class="hd">
@@ -1662,7 +1669,6 @@ const BUILD = "v102 · 16-12 · fechas al revés";   // subí este número en ca
   <button role="tab" aria-selected="false" data-t="campania">Campaña</button>
   <button role="tab" aria-selected="false" data-t="registros">Registros</button>
   <button role="tab" aria-selected="false" data-t="stand">Stand</button>
-  <button role="tab" aria-selected="false" data-t="salud">Salud</button>
   <button role="tab" aria-selected="false" data-t="notas">Notas y fotos</button>
 </nav>
 
@@ -1735,12 +1741,14 @@ const BUILD = "v102 · 16-12 · fechas al revés";   // subí este número en ca
 <section id="s-campania" style="display:none">
   <div class="card">
     <h2>Qué se sembró</h2>
-    <p class="cap">Elegí cómo cruzar los datos. Los valores son hectáreas sembradas.</p>
+    <p class="cap" id="pvCap">Elegí cómo cruzar los datos.</p>
     <div class="cruce">
       <div class="f"><label>Filas</label><select id="pvF"></select></div>
       <div class="f"><label>Columnas</label><select id="pvC"></select></div>
       <div class="f"><label>Medir</label><select id="pvM">
-        <option value="ha">Hectáreas</option>
+        <option value="ha">Hectáreas planificadas</option>
+        <option value="hasemb">Hectáreas sembradas</option>
+        <option value="psemb">% sembrado</option>
         <option value="lotes">Cantidad de lotes</option>
         <option value="rec">% recorrido</option>
       </select></div>
@@ -2149,55 +2157,97 @@ async function apiAll(path){
 async function cargar(){
   el("liveTxt").textContent="cargando…";
   const camp=encodeURIComponent(CAMPANIA);
-  [S.vals,S.mons,S.inds,S.occs,S.cats,S.fotos,S.lotes,S.siembras,S.riegos,S.umbrales,S.atlas,S.sdet,S.riegoSem,S.geo,S.stdec]=await Promise.all([
-    apiAll(`v_mon_valores?select=*&campania=eq.${camp}&order=fecha.desc`),
-    api(`mon_monitoreos?select=*&campania=eq.${camp}&order=fecha.desc&limit=5000`),
-    api("mon_indicadores?select=*&activo=is.true&order=categoria_id,nombre"),
-    api("mon_ocurrencias?select=*&order=nombre"),
-    api("mon_categorias?select=*&order=orden"),
-    soft("mon_fotos?select=*&order=creado_en.desc&limit=400"),
-    soft("lotes?select=*&limit=5000"),
-    soft(`v_mon_siembra_lote?select=*&campania=eq.${camp}&limit=5000`),
-    soft("v_mon_riego_lote?select=*&limit=5000"),
-    soft("mon_umbrales?select=*&activo=is.true&order=cultivo,plaga"),
-    soft("v_mon_atlas?select=*&limit=2000"),
-    soft(`v_mon_siembra_detalle?select=*&campania=eq.${camp}&limit=5000`),
-    soft("riegos?select=lote,wk,mm,cumpl&limit=20000"),
+
+  // La app traía casi 29.000 filas antes de mostrar nada: 19.000 de valores
+  // de monitoreo, 6.700 de NDVI y 2.900 de aplicaciones. En el celular, con
+  // la señal del campo, eso es la espera entera. Ahora primero viene lo
+  // mínimo para ver el inicio —geometría, siembras y riego, menos de mil
+  // filas— y el resto entra atrás, repintando a medida que llega.
+  [S.geo,S.siembras,S.riegos]=await Promise.all([
     soft("mon_geo?select=*&limit=1000"),
-    soft(`mon_stand_decision?select=*&campania=eq.${camp}&limit=3000`)
+    soft(`v_mon_siembra_lote?select=*&campania=eq.${camp}&limit=5000`),
+    soft("v_mon_riego_lote?select=*&limit=5000")
   ]);
-  S.estim=await soft(`mon_estimaciones?select=*&campania=eq.${camp}&order=fecha.desc&limit=3000`);
-  S.ciclos=await soft(`v_mon_ciclo_lote?select=*&campania=eq.${camp}&order=lote,orden&limit=5000`);
-  [S.cv,S.objPl]=await Promise.all([
-    soft(`mon_cv?select=*&campania=eq.${camp}&order=fecha.desc,creado.desc&limit=2000`),
-    soft(`mon_objetivo_plantas?select=*&campania=eq.${camp}&limit=500`)
-  ]);
-  // Ciclo terminado / cosechado por lote. Tabla compartida con Balance hídrico y el simulador de Protocolos.
-  S.ciclo=await soft(`mon_ciclo?select=*&campania=eq.${camp}&limit=3000`);
-  // NDVI Sentinel-2. Va aparte y con soft(): si el pipeline de Copernicus
-  // todavía no corrió, la app tiene que abrir igual y solo faltar esta capa.
-  [S.ndviPas,S.ndviAl,S.ndviBarb,S.ndviCoh,S.ndviSerie]=await Promise.all([
-    soft("ndvi_pasadas?select=fecha,estado,nub_ft,png_path,png_val_path,lon_min,lat_min,lon_max,lat_max&order=fecha.desc"),
-    soft("ndvi_alertas?select=*"),
-    soft("ndvi_barbecho?select=*"),
-    soft("ndvi_cohorte?select=*&order=cultivo,dds_bin"),
-    softAll("ndvi_dds?select=lote,fecha,ndvi_medio,ndvi_sd,dds,cultivo,variedad,ha_gis&order=fecha")
-  ]);
-  // Aplicaciones y presupuesto. Igual que NDVI: con soft(), para que la app
-  // abra aunque el pipeline de Finnegans no haya corrido.
-  [S.apl,S.presu]=await Promise.all([
-    softAll("apl_aplicaciones?select=lote,fecha,actividad,act_presu,estadio,tipo,producto,rubro,cant_ha,unidad,superficie,importe,importe_ha,contratista&order=fecha"),
-    soft("apl_presupuesto?select=id,actividad,sistema,estadio,rubro,producto,cant_ha,unidad,importe_ha,porcentaje&order=id&limit=2000")
-  ]);
-  el("dot").classList.add("live");
-  el("liveTxt").textContent=new Date().toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit"});
+
   const ident=await cargarOperadores();
   poblar();
   el("cargando").style.display="none";
-  if(!ident){ pedirQuien(); return; }
+  if(!ident){ pedirQuien(); cargarResto(camp); return; }
   el("app").style.display="";
-  ir(vista, subvista);   // aplica la config de la vista: oculta filtros en home, etc.
+  ir(vista, subvista);
+  cargarResto(camp);
+}
 
+// Lo que no hace falta para abrir. Entra en tandas, de lo más útil a lo más
+// pesado, y cada una repinta lo que esté a la vista.
+let cargandoResto=false;
+async function cargarResto(camp){
+  if(cargandoResto) return; cargandoResto=true;
+  const repintar=()=>{ try{
+    poblar();
+    if(vista==="home") pintarHome();
+    else if(typeof ir==="function") ir(vista, subvista);
+  }catch(e){} };
+  const aviso=t=>{ const e=el("liveTxt"); if(e) e.textContent=t; };
+
+  try{
+    aviso("recorridas…");
+    [S.lotes,S.sdet,S.mons,S.cats,S.inds,S.occs,S.umbrales]=await Promise.all([
+      soft("lotes?select=*&limit=5000"),
+      soft(`v_mon_siembra_detalle?select=*&campania=eq.${camp}&limit=5000`),
+      api(`mon_monitoreos?select=*&campania=eq.${camp}&order=fecha.desc&limit=5000`),
+      api("mon_categorias?select=*&order=orden"),
+      api("mon_indicadores?select=*&activo=is.true&order=categoria_id,nombre"),
+      api("mon_ocurrencias?select=*&order=nombre"),
+      soft("mon_umbrales?select=*&activo=is.true&order=cultivo,plaga")
+    ]);
+    repintar();
+
+    aviso("imágenes…");
+    [S.ndviPas,S.ndviAl,S.ndviBarb,S.ndviCoh]=await Promise.all([
+      soft("ndvi_pasadas?select=fecha,estado,nub_ft,png_path,png_val_path,lon_min,lat_min,lon_max,lat_max&order=fecha.desc"),
+      soft("ndvi_alertas?select=*"),
+      soft("ndvi_barbecho?select=*"),
+      soft("ndvi_cohorte?select=*&order=cultivo,dds_bin")
+    ]);
+    repintar();
+
+    aviso("estado de los lotes…");
+    S.vals=await apiAll(`v_mon_valores?select=*&campania=eq.${camp}&order=fecha.desc`);
+    repintar();
+
+    aviso("resto…");
+    [S.fotos,S.atlas,S.riegoSem,S.stdec,S.estim,S.ciclos,S.cv,S.objPl,S.ciclo]=await Promise.all([
+      soft("mon_fotos?select=*&order=creado_en.desc&limit=400"),
+      soft("v_mon_atlas?select=*&limit=2000"),
+      soft("riegos?select=lote,wk,mm,cumpl&limit=20000"),
+      soft(`mon_stand_decision?select=*&campania=eq.${camp}&limit=3000`),
+      soft(`mon_estimaciones?select=*&campania=eq.${camp}&order=fecha.desc&limit=3000`),
+      soft(`v_mon_ciclo_lote?select=*&campania=eq.${camp}&order=lote,orden&limit=5000`),
+      soft(`mon_cv?select=*&campania=eq.${camp}&order=fecha.desc,creado.desc&limit=2000`),
+      soft(`mon_objetivo_plantas?select=*&campania=eq.${camp}&limit=500`),
+      soft(`mon_ciclo?select=*&campania=eq.${camp}&limit=3000`)
+    ]);
+    repintar();
+
+    // Lo más grande va al final: la serie de NDVI sólo la necesitan el
+    // Explorador y dos tarjetas del inicio, y las aplicaciones, Protocolos.
+    aviso("serie de NDVI…");
+    S.ndviSerie=await softAll("ndvi_dds?select=lote,fecha,ndvi_medio,ndvi_sd,dds,cultivo,variedad,ha_gis&order=fecha");
+    repintar();
+
+    aviso("aplicaciones…");
+    [S.apl,S.presu]=await Promise.all([
+      softAll("apl_aplicaciones?select=lote,fecha,actividad,act_presu,estadio,tipo,producto,rubro,cant_ha,unidad,superficie,importe,importe_ha,contratista&order=fecha"),
+      soft("apl_presupuesto?select=id,actividad,sistema,estadio,rubro,producto,cant_ha,unidad,importe_ha,porcentaje&order=id&limit=2000")
+    ]);
+    repintar();
+  } finally {
+    cargandoResto=false;
+    el("dot")?.classList.add("live");
+    const e=el("liveTxt");
+    if(e) e.textContent=new Date().toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit"});
+  }
 }
 
 const K=l=>String(l||"").trim().toUpperCase();   // clave de lote, sin distinguir mayúsculas
@@ -3025,7 +3075,18 @@ function cicloDe(l){
   const vig=idxSiembra()[k]?.ciclo || null;
   return fs.find(c=>(c.ciclo||"invierno")===vig) || null;
 }
+// Se llama una decena de veces por pintado y recorre toda la campaña cada
+// vez. Se guarda el resultado hasta que cambien los datos o los filtros.
+let _rlCache=null,_rlClave="";
 function resumenLotes(){
+  const f0=F();
+  const clave=[S.siembras.length,S.vals.length,S.mons.length,S.riegos.length,
+    (S.ciclo||[]).length,(S.ndviAl||[]).length,f0.cul,f0.sec,f0.lot,f0.sis].join("|");
+  if(_rlCache && _rlClave===clave) return _rlCache;
+  const r=_resumenLotes();
+  _rlClave=clave; return (_rlCache=r);
+}
+function _resumenLotes(){
   const sb=idxSiembra(),rg=idxRiego(),f=F(),out={};
 
   // base: todos los lotes sembrados de la campaña
@@ -4309,10 +4370,28 @@ const ifsVentNom=v=>(v.slice(2)==="a"?"1ª":"2ª")+" de "+
 const ifsFs=r=>r.dds==null?null:
   new Date(new Date(r.fecha+"T00:00:00Z")-r.dds*864e5).toISOString().slice(0,10);
 
+
+// Cartel breve: el alert del navegador corta la app y en el celular es peor
+function avisito(txt){
+  document.getElementById("avisito")?.remove();
+  const d=document.createElement("div");
+  d.id="avisito"; d.className="avisito"; d.textContent=txt;
+  document.body.appendChild(d);
+  setTimeout(()=>d.classList.add("ir"),10);
+  setTimeout(()=>d.remove(),3600);
+}
+
 function abrirImagenes(){
-  try{ dockOcultar(true); }catch(e){}
   if(ifsAbierto) return;
-  if(!S.ndviSerie.length){ alert("Todavía no hay imágenes de satélite cargadas."); return; }
+  // Las guardas van ANTES de esconder la barra: si no, al salir por acá
+  // quedaba la pantalla sin dock y sin forma de volver.
+  if(!S.ndviSerie.length){
+    avisito(cargandoResto
+      ? "Las imágenes se están cargando. Probá en unos segundos."
+      : "Todavía no hay imágenes de satélite cargadas.");
+    return;
+  }
+  try{ dockOcultar(true); }catch(e){}
   ifsAbierto=true;
   ifsPrev={capa:capaMapa, raster:sdRaster, fecha:sdFecha};
   const F=sdFechasUtiles();
@@ -6386,7 +6465,7 @@ const SECC={
   cosecha:  {tit:"Cosecha",   sub:false, filtros:false},
   resumen:  {tit:"Resumen",   sub:true,  filtros:true},
 };
-const SUB=["resumen","campania","registros","stand","salud","notas"];
+const SUB=["resumen","campania","registros","stand","notas"];
 let vista="home", subvista="resumen";
 
 // Cada persona tiene la lista de secciones donde puede cargar.
@@ -6429,7 +6508,10 @@ function ir(v,sv){
   if(v==="siembra"){ tablaSiembra(); tablaCV(); vBuscar(); }
   if(v==="resumen"&&subvista==="campania") requestAnimationFrame(campania);
   if(v==="cosecha") tablaCosecha();
-  if(v==="resumen"&&subvista==="salud") requestAnimationFrame(salud);
+  // Salud salía del Resumen: el mapa de NDVI, los lotes fuera de rango, la
+  // ficha del lote y la curva por cultivo están en Imágenes, con el raster
+  // real y el satélite de fondo. Un enlace viejo lleva para allá.
+  if(v==="resumen"&&subvista==="salud"){ subvista="resumen"; abrirImagenes(); return; }
   if(v==="resumen") requestAnimationFrame(render);
   try{ dockMarcar(); }catch(e){}
   window.scrollTo({top:0,behavior:"instant"});
@@ -6519,7 +6601,7 @@ function campania(){
   const est={}; resumenLotes().forEach(r=>est[K(r.lote)]=r);
   const R=(S.sdet.length?S.sdet:S.siembras).map(x=>{
     const e=est[K(x.lote)]||{};
-    return {...x, superficie_ha:Number(x.ha)||0,
+    return {...x, superficie_ha:Number(x.ha)||0, _semb:yaSembrado(x),
             sistema:x.sistema||e.sistema, seccion:x.seccion||e.seccion,
             _peor:e._peor, _sin:e.sinMonitoreo!==false ? !!e.sinMonitoreo : false,
             sinMonitoreo:!!e.sinMonitoreo};
@@ -6527,14 +6609,26 @@ function campania(){
   if(!R.length){ el("matriz").innerHTML='<div class="vacio">Sin datos de la campaña.</div>'; return; }
 
   const HA=L=>L.reduce((a,r)=>a+(Number(r.superficie_ha)||0),0);
+  const HAS=L=>HA(L.filter(r=>r._semb));   // sólo lo que tiene fecha de siembra
   const valor=L=>{
     if(!L.length) return 0;
     if(med==="lotes") return L.length;
     if(med==="rec"){ const h=HA(L); return h?HA(L.filter(r=>!r.sinMonitoreo))/h*100:0; }
+    if(med==="hasemb") return HAS(L);
+    if(med==="psemb"){ const h=HA(L); return h?HAS(L)/h*100:0; }
     return HA(L);
   };
-  const fmt=v=>med==="rec"?nf(v,0):med==="lotes"?nf(v,0):nf(v,0);
-  const uni=med==="rec"?"%":med==="lotes"?"lotes":"ha";
+  const fmt=v=>nf(v,0);
+  const uni=(med==="rec"||med==="psemb")?"%":med==="lotes"?"lotes":"ha";
+  // La fila de siembras es el PLAN del lote: decir "sembradas" sobre eso
+  // es contar como hecho lo que todavía no entró.
+  const cap=el("pvCap");
+  if(cap) cap.textContent="Elegí cómo cruzar los datos. "+({
+    ha:"Los valores son hectáreas planificadas: incluyen lo que todavía no se sembró.",
+    hasemb:"Los valores son hectáreas con fecha de siembra cargada.",
+    psemb:"Cuánto de lo planificado ya se sembró.",
+    lotes:"Los valores son cantidad de lotes.",
+    rec:"Porcentaje de la superficie recorrida."}[med]||"");
 
   const FIL=[...new Set(R.map(DIMS[kf].f))].filter(Boolean);
   const COL=[...new Set(R.map(DIMS[kc].f))].filter(Boolean);
