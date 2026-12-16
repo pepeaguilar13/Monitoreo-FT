@@ -1605,7 +1605,7 @@ const CAMPANIA = "26/27";
 // nadie mira. Lo viejo se pide recién cuando se lo necesita.
 const INICIO_CAMP=(()=>{const a=2000+parseInt(String(CAMPANIA).slice(0,2),10);
   return isNaN(a)?"2026-04-01":`${a}-04-01`;})();
-const BUILD = "v108 · 16-12 · por campaña y cultivo";   // subí este número en cada cambio
+const BUILD = "v109 · 16-12 · campañas escritas de cualquier forma";   // subí este número en cada cambio
 </script>
 
 <header><div class="hd">
@@ -7933,6 +7933,39 @@ function pregDicc(){
   return (pregDicc._c={lotes,secs,culs:[...new Set([...culs,...acts])],vars,sis});
 }
 
+// La campaña se escribe de muchas formas: 22/23, 22-23, 2223, 2022/2023.
+// Para "2223" se pide que el segundo par sea el primero más uno, así un
+// 2026 o unas 125 ha no se confunden con una campaña.
+function campDe(t){
+  let m;
+  if((m=/\b20(\d{2})\s*[\/\-]\s*(?:20)?(\d{2})\b/.exec(t))) return `${m[1]}/${m[2]}`;
+  if((m=/\b(\d{2})\s*[\/\-]\s*(\d{2})\b/.exec(t))) return `${m[1]}/${m[2]}`;
+  if((m=/\b(\d{2})(\d{2})\b/.exec(t))){
+    const a=+m[1], b=+m[2];
+    if(b===a+1 || (a===99&&b===0)) return `${m[1]}/${m[2]}`;
+  }
+  return null;
+}
+
+// En el celular se tipea con el dedo y con barro: "trio" por "trigo",
+// "garbanso" por "garbanzo". Se acepta una letra de diferencia, dos si la
+// palabra es larga.
+function distEd(a,b){
+  if(a===b) return 0;
+  if(Math.abs(a.length-b.length)>2) return 9;
+  const f=Array.from({length:b.length+1},(_,i)=>i);
+  for(let i=1;i<=a.length;i++){
+    let prev=f[0]; f[0]=i;
+    for(let j=1;j<=b.length;j++){
+      const t=f[j];
+      f[j]=Math.min(f[j]+1, f[j-1]+1, prev+(a[i-1]===b[j-1]?0:1));
+      prev=t;
+    }
+  }
+  return f[b.length];
+}
+const pareceA=(w,o)=>w.length>=4 && distEd(w,o)<=(o.length>6?2:1);
+
 // ---- qué dice la pregunta ----
 function pregLeer(txt){
   const t=" "+sinTilde(txt).replace(/[¿?¡!.,;]/g," ")+" ";
@@ -7959,8 +7992,12 @@ function pregLeer(txt){
   // y, si además nombró la actividad completa, gana esa.
   const ESPEC=["soja","maiz","algodon","trigo","garbanzo","girasol","sesamo","poroto",
                "cebada","colza","cartamo","camelina","vicia","centeno","sorgo","cobertura"];
-  const cul = halla(D.culs).sort((a,b)=>b.length-a.length)[0]
-           || ESPEC.find(e=>t.includes(" "+e)) || null;
+  let cul = halla(D.culs).sort((a,b)=>b.length-a.length)[0]
+         || ESPEC.find(e=>t.includes(" "+e)) || null;
+  if(!cul){
+    const pal=t.split(/[^a-z0-9ñ]+/).filter(w=>w.length>=4);
+    for(const w of pal){ const e=ESPEC.find(x=>pareceA(w,x)); if(e){ cul=e; break; } }
+  }
   const vari=halla(D.vars).sort((a,b)=>b.length-a.length)[0]||null;
   const sis=halla(D.sis)[0]||null;
 
@@ -7975,9 +8012,7 @@ function pregLeer(txt){
     : tiene("variedad","material") ? "variedad"
     : null;
   const grafico=tiene("grafic","gráfic","curva","evolucion","evolución","tendencia");
-  // "en la 25/26": la campaña cambia de dónde sale la respuesta
-  const mc=/\b(\d{2})\s*\/\s*(\d{2})\b/.exec(t);
-  const camp=mc?`${mc[1]}/${mc[2]}`:null;
+  const camp=campDe(t);
   return {qué, lote, sec, cul, vari, sis, grafico, camp, txt};
 }
 
