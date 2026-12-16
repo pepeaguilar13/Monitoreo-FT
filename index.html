@@ -1574,7 +1574,13 @@ body.sin-dock{padding-bottom:0}
 const SUPABASE_URL = window.SUPA_URL || "https://bnaurkovjdnclxtzvdsf.supabase.co";
 const SUPABASE_ANON_KEY = window.SUPA_KEY || "";
 const CAMPANIA = "26/27";
-const BUILD = "v103 · 16-12 · arranque y Campaña";   // subí este número en cada cambio
+// Hasta dónde mirar atrás. Tres tablas no tienen marca de campaña y traían
+// todo lo que hubiera: la serie de NDVI, las aplicaciones y los riegos. Con
+// una campaña no se notaba; con cuatro, son decenas de miles de filas que
+// nadie mira. Lo viejo se pide recién cuando se lo necesita.
+const INICIO_CAMP=(()=>{const a=2000+parseInt(String(CAMPANIA).slice(0,2),10);
+  return isNaN(a)?"2026-04-01":`${a}-04-01`;})();
+const BUILD = "v104 · 16-12 · solo la campaña en curso";   // subí este número en cada cambio
 </script>
 
 <header><div class="hd">
@@ -2220,7 +2226,7 @@ async function cargarResto(camp){
     [S.fotos,S.atlas,S.riegoSem,S.stdec,S.estim,S.ciclos,S.cv,S.objPl,S.ciclo]=await Promise.all([
       soft("mon_fotos?select=*&order=creado_en.desc&limit=400"),
       soft("v_mon_atlas?select=*&limit=2000"),
-      soft("riegos?select=lote,wk,mm,cumpl&limit=20000"),
+      soft(`riegos?select=lote,wk,mm,cumpl&created_at=gte.${INICIO_CAMP}&limit=20000`),
       soft(`mon_stand_decision?select=*&campania=eq.${camp}&limit=3000`),
       soft(`mon_estimaciones?select=*&campania=eq.${camp}&order=fecha.desc&limit=3000`),
       soft(`v_mon_ciclo_lote?select=*&campania=eq.${camp}&order=lote,orden&limit=5000`),
@@ -2233,12 +2239,12 @@ async function cargarResto(camp){
     // Lo más grande va al final: la serie de NDVI sólo la necesitan el
     // Explorador y dos tarjetas del inicio, y las aplicaciones, Protocolos.
     aviso("serie de NDVI…");
-    S.ndviSerie=await softAll("ndvi_dds?select=lote,fecha,ndvi_medio,ndvi_sd,dds,cultivo,variedad,ha_gis&order=fecha");
+    S.ndviSerie=await softAll(`ndvi_dds?select=lote,fecha,ndvi_medio,ndvi_sd,dds,cultivo,variedad,ha_gis&fecha=gte.${INICIO_CAMP}&order=fecha`);
     repintar();
 
     aviso("aplicaciones…");
     [S.apl,S.presu]=await Promise.all([
-      softAll("apl_aplicaciones?select=lote,fecha,actividad,act_presu,estadio,tipo,producto,rubro,cant_ha,unidad,superficie,importe,importe_ha,contratista&order=fecha"),
+      softAll(`apl_aplicaciones?select=lote,fecha,actividad,act_presu,estadio,tipo,producto,rubro,cant_ha,unidad,superficie,importe,importe_ha,contratista&fecha=gte.${INICIO_CAMP}&order=fecha`),
       soft("apl_presupuesto?select=id,actividad,sistema,estadio,rubro,producto,cant_ha,unidad,importe_ha,porcentaje&order=id&limit=2000")
     ]);
     repintar();
@@ -7909,6 +7915,27 @@ const pregDonde=q=>[q.cul, q.vari, q.sis && ("en "+q.sis.toLowerCase()),
     q.sec && ("de la sección "+q.sec), q.lote && ("en "+q.lote)]
   .filter(Boolean).join(" ") || "en toda la finca";
 
+// Lo viejo, sólo si lo piden. La serie arranca en la campaña actual; cuando
+// alguien pregunta por una anterior, se trae ese tramo una vez y queda.
+let ndviViejo="no";
+async function cargarNdviViejo(){
+  if(ndviViejo==="listo") return 0;
+  if(ndviViejo==="yendo") return -1;
+  ndviViejo="yendo";
+  try{
+    const v=await softAll(`ndvi_dds?select=lote,fecha,ndvi_medio,ndvi_sd,dds,cultivo,variedad,ha_gis&fecha=lt.${INICIO_CAMP}&order=fecha`);
+    if(v.length) S.ndviSerie=v.concat(S.ndviSerie);
+    ndviViejo="listo";
+    return v.length;
+  }catch(e){ ndviViejo="no"; return 0; }
+}
+// ¿La pregunta mira para atrás?
+const miraAtras=t=>{
+  const n=sinTilde(t);
+  return /\b\d{2}\s*\/\s*\d{2}\b/.test(n) || /\b20\d{2}\b/.test(n)
+      || /\b(campa(n|ñ)a |a(n|ñ)o )?(pasad|anterior)/.test(n) || n.includes("historic");
+};
+
 // ---- las respuestas ----
 // Cada una devuelve {big, uni, det, filas, cols, fuente, serie} y el que
 // pinta se encarga del resto. Si no hay con qué contestar, devuelve null y
@@ -8158,6 +8185,14 @@ async function pregMandar(txt){
   const ta=el("pregTxt"); if(ta){ ta.value=""; ta.style.height="auto"; }
   pregDecir("yo", txt);
   const q=pregLeer(txt);
+  // Si mira para atrás y la serie sólo tiene esta campaña, se trae el resto
+  // antes de contestar: más vale esperar un segundo que responder de menos.
+  if(q.qué==="ndvi" && miraAtras(txt) && ndviViejo!=="listo"){
+    pregDecir("app",{det:"Buscando en campañas anteriores…"});
+    const n=await cargarNdviViejo();
+    const h=el("pregHilo"); if(h&&h.lastChild) h.lastChild.remove();
+    if(n===0) pregDecir("app",{det:"No hay imágenes de campañas anteriores cargadas todavía: la serie arranca en esta campaña."});
+  }
   let r=null;
   try{
     if(q.qué==="riego")         r=pregRiego(q);
