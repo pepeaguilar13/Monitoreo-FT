@@ -1580,7 +1580,7 @@ const CAMPANIA = "26/27";
 // nadie mira. Lo viejo se pide recién cuando se lo necesita.
 const INICIO_CAMP=(()=>{const a=2000+parseInt(String(CAMPANIA).slice(0,2),10);
   return isNaN(a)?"2026-04-01":`${a}-04-01`;})();
-const BUILD = "v104 · 16-12 · solo la campaña en curso";   // subí este número en cada cambio
+const BUILD = "v105 · 16-12 · solo lo que está en pie";   // subí este número en cada cambio
 </script>
 
 <header><div class="hd">
@@ -2201,7 +2201,7 @@ async function cargarResto(camp){
     [S.lotes,S.sdet,S.mons,S.cats,S.inds,S.occs,S.umbrales]=await Promise.all([
       soft("lotes?select=*&limit=5000"),
       soft(`v_mon_siembra_detalle?select=*&campania=eq.${camp}&limit=5000`),
-      api(`mon_monitoreos?select=*&campania=eq.${camp}&order=fecha.desc&limit=5000`),
+      api(`v_mon_monitoreos_activos?select=*&campania=eq.${camp}&order=fecha.desc&limit=5000`),
       api("mon_categorias?select=*&order=orden"),
       api("mon_indicadores?select=*&activo=is.true&order=categoria_id,nombre"),
       api("mon_ocurrencias?select=*&order=nombre"),
@@ -2219,7 +2219,7 @@ async function cargarResto(camp){
     repintar();
 
     aviso("estado de los lotes…");
-    S.vals=await apiAll(`v_mon_valores?select=*&campania=eq.${camp}&order=fecha.desc`);
+    S.vals=await apiAll(`v_mon_valores_activos?select=*&campania=eq.${camp}&order=fecha.desc`);
     repintar();
 
     aviso("resto…");
@@ -4378,6 +4378,35 @@ const ifsFs=r=>r.dds==null?null:
 
 
 // Cartel breve: el alert del navegador corta la app y en el celular es peor
+// Lo de los ciclos cerrados. El invierno 26/27 son 18.562 de los 19.129
+// valores de la campaña: bajarlos para ver cómo viene el verano no tiene
+// sentido, pero siguen a un toque de distancia.
+let cerradoEstado="no";
+async function cargarCerrado(){
+  if(cerradoEstado==="listo") return S.vals.length;
+  if(cerradoEstado==="yendo") return -1;
+  cerradoEstado="yendo";
+  const camp=encodeURIComponent(CAMPANIA);
+  try{
+    const [m,v]=await Promise.all([
+      api(`mon_monitoreos?select=*&campania=eq.${camp}&order=fecha.desc&limit=5000`),
+      apiAll(`v_mon_valores?select=*&campania=eq.${camp}&order=fecha.desc`)
+    ]);
+    if(m&&m.length) S.mons=m;
+    if(v&&v.length) S.vals=v;
+    cerradoEstado="listo";
+    return S.vals.length;
+  }catch(e){ cerradoEstado="no"; return 0; }
+}
+// ¿Esta vista necesita ver también lo cosechado?
+async function conCerrado(repintar){
+  if(cerradoEstado==="listo"||cerradoEstado==="yendo") return;
+  avisito("Trayendo también lo ya cosechado…");
+  await cargarCerrado();
+  document.getElementById("avisito")?.remove();
+  if(repintar) try{ repintar(); }catch(e){}
+}
+
 function avisito(txt){
   document.getElementById("avisito")?.remove();
   const d=document.createElement("div");
@@ -6514,6 +6543,11 @@ function ir(v,sv){
   if(v==="siembra"){ tablaSiembra(); tablaCV(); vBuscar(); }
   if(v==="resumen"&&subvista==="campania") requestAnimationFrame(campania);
   if(v==="cosecha") tablaCosecha();
+  // Registros y Notas son el historial de la campaña: ahí sí hace falta lo
+  // ya cosechado, que no se baja al arrancar.
+  if(v==="resumen" && (subvista==="registros"||subvista==="notas"))
+    conCerrado(()=>ir(vista, subvista));
+
   // Salud salía del Resumen: el mapa de NDVI, los lotes fuera de rango, la
   // ficha del lote y la curva por cultivo están en Imágenes, con el raster
   // real y el satélite de fondo. Un enlace viejo lleva para allá.
@@ -8192,6 +8226,18 @@ async function pregMandar(txt){
     const n=await cargarNdviViejo();
     const h=el("pregHilo"); if(h&&h.lastChild) h.lastChild.remove();
     if(n===0) pregDecir("app",{det:"No hay imágenes de campañas anteriores cargadas todavía: la serie arranca en esta campaña."});
+  }
+  // Si pregunta por un cultivo que ya se cosechó, hace falta el historial
+  if(["feno","alerta","stand"].includes(q.qué) && cerradoEstado!=="listo"){
+    const sb=idxSiembra();
+    const vivo=Object.values(sb).some(x=>q.cul
+      ? sinTilde(x.cultivo||"").includes(sinTilde(q.cul))||sinTilde(x.actividad||"").includes(sinTilde(q.cul))
+      : true);
+    if((q.cul && !vivo) || miraAtras(txt)){
+      pregDecir("app",{det:"Trayendo las recorridas de lo ya cosechado…"});
+      await cargarCerrado();
+      const h=el("pregHilo"); if(h&&h.lastChild) h.lastChild.remove();
+    }
   }
   let r=null;
   try{
