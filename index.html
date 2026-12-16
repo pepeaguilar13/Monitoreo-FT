@@ -1961,7 +1961,7 @@ async function cargar(){
     soft("ndvi_alertas?select=*"),
     soft("ndvi_barbecho?select=*"),
     soft("ndvi_cohorte?select=*&order=cultivo,dds_bin"),
-    softAll("ndvi_dds?select=lote,fecha,ndvi_medio,ndvi_sd,dds,cultivo,ha_gis&order=fecha")
+    softAll("ndvi_dds?select=lote,fecha,ndvi_medio,ndvi_sd,dds,cultivo,variedad,ha_gis&order=fecha")
   ]);
   // Aplicaciones y presupuesto. Igual que NDVI: con soft(), para que la app
   // abra aunque el pipeline de Finnegans no haya corrido.
@@ -4289,7 +4289,7 @@ function ifsComparar(){
   return `
   <div class="ifs-ti">Agrupar por</div>
   <div class="ifs-seg" data-seg="grupo">
-    ${[["cultivo","Cultivo"],["siembra","Siembra"],["seccion","Sección"]]
+    ${[["cultivo","Cultivo"],["variedad","Variedad"],["siembra","Siembra"],["seccion","Sección"]]
       .map(([v,t])=>`<button data-g="${v}" class="${ifsGrupo===v?"on":""}">${t}</button>`).join("")}
   </div>
   <div class="ifs-seg" data-seg="eje">
@@ -4299,15 +4299,16 @@ function ifsComparar(){
   <div class="ifs-ch"><canvas id="ifsCh"></canvas></div>
   <p class="ifs-nota">${ifsEje==="dds"
     ? "Cada línea es el promedio del grupo según los días desde la siembra, así se comparan lotes sembrados en fechas distintas."
-    : "Cada línea es el promedio del grupo en cada pasada, a lo largo de la campaña."}</p>`;
+    : "Cada línea es el promedio del grupo en cada pasada, a lo largo de la campaña."}${ifsGrupo==="variedad"?" Se dibujan las ocho variedades con más datos; conviene mirarlas de a un cultivo, porque entre cultivos el NDVI no es comparable.":""}</p>`;
 }
 
 function ifsCurvas(){
   const al={}; S.ndviAl.forEach(a=>al[K(a.lote)]=a);
   const G={};
   S.ndviSerie.forEach(r=>{
-    const g = ifsGrupo==="cultivo" ? r.cultivo
-            : ifsGrupo==="seccion" ? al[K(r.lote)]?.seccion
+    const g = ifsGrupo==="cultivo"  ? r.cultivo
+            : ifsGrupo==="variedad" ? r.variedad
+            : ifsGrupo==="seccion"  ? al[K(r.lote)]?.seccion
             : ifsQuincena(ifsFs(r));
     if(!g) return;
     let x = ifsEje==="dds" ? r.dds : r.fecha;
@@ -4319,6 +4320,14 @@ function ifsCurvas(){
       n:Object.values(o).reduce((a,b)=>a+b.length,0)}))
     .sort((a,b)=>b.n-a.n).slice(0,8);
   const PAL=["#7ED957","#F2C94C","#6FB0CE","#C77BB5","#E8705A","#B49BE0","#9FD98C","#D19B22"];
+  // Un gráfico en blanco no dice nada: si para este corte no hay con qué
+  // dibujar (falta el dato de sección, variedad sin cargar), se avisa.
+  if(!tops.length){
+    const c=el("ifsCh"); if(c&&c.parentElement)
+      c.parentElement.innerHTML=`<div class="ifs-vacio">No hay datos cargados para `+
+        `agrupar por ${ifsGrupo==="seccion"?"sección":ifsGrupo==="variedad"?"variedad":ifsGrupo}.</div>`;
+    return;
+  }
   chart("ifsCh",{type:"line",
     data:{datasets:tops.map((t,i)=>({
       label:t.g,
