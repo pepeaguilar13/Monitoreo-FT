@@ -1506,7 +1506,7 @@ body.sin-dock{padding-bottom:0}
 const SUPABASE_URL = window.SUPA_URL || "https://bnaurkovjdnclxtzvdsf.supabase.co";
 const SUPABASE_ANON_KEY = window.SUPA_KEY || "";
 const CAMPANIA = "26/27";
-const BUILD = "v99 · 16-12 · el satélite llena la pantalla";   // subí este número en cada cambio
+const BUILD = "v100 · 16-12 · sembrado vs planificado";   // subí este número en cada cambio
 </script>
 
 <header><div class="hd">
@@ -3193,9 +3193,12 @@ let cicloHome=null;   // ciclo que mira el inicio; null = la campaña entera
 mapa._vmap=null;
 // clasifica un lote en su referencia (etiqueta, color y si es barbecho)
 function refKey(l,P){
-  if(capaMapa==="siembra")
-    return sbDe(l) ? {k:"semb",t:"Sembrado",c:"#8FBF4A"}
-                   : {k:"nosemb",t:"Por sembrar",c:"#E3DFD1"};
+  if(capaMapa==="siembra"){
+    const sm=sbDe(l);
+    if(!sm)            return {k:"noplan",t:"Sin plan cargado",c:"#CFC9B8"};
+    if(!yaSembrado(sm))return {k:"porsemb",t:"Por sembrar",c:"#D19B22"};
+    return {k:"semb",t:"Sembrado",c:"#5F9E3A"};
+  }
   const barb=esBarbecho(l);
   const e=(sbDe(l)||barb) ? resumenLotes().find(r=>K(r.lote)===K(l)) : null;
 
@@ -3402,7 +3405,7 @@ function mapa(destino){
   // devuelve {fill, txt, activo} para el lote según la capa
   function pinta(l){
     // el inicio puede mirar un ciclo a la vez; los demás lotes quedan de fondo
-    if(cicloHome && (sb[K(l)]?.ciclo||null)!==cicloHome)
+    if(cicloHome && sb[K(l)] && (sb[K(l)].ciclo||null)!==cicloHome)
       return {fill:"#E3DFD1",op:.22,act:false,txt:`${l} · otro ciclo`};
     const e=sb[K(l)]?est[K(l)]:null;
 
@@ -3467,9 +3470,11 @@ function mapa(destino){
     // sembrado o por sembrar: lo que el inicio pregunta primero en verano
     if(capaMapa==="siembra"){
       const sm=sb[K(l)];
-      if(!sm) return {fill:"#E3DFD1",op:.55,act:!!geoDe(l),txt:`${l}\npor sembrar`};
-      return {fill:"#8FBF4A",op,act:true,
-        txt:`${l} · ${sm.cultivo||"–"}\nsembrado${sm.fecha_siembra?" "+fd(sm.fecha_siembra):""}`};
+      if(!sm) return {fill:"#CFC9B8",op:.5,act:!!geoDe(l),txt:`${l}\nsin plan cargado`};
+      if(!yaSembrado(sm)) return {fill:"#D19B22",op,act:true,
+        txt:`${l} · ${sm.cultivo||"–"}\nplanificado, todavía sin sembrar`};
+      return {fill:"#5F9E3A",op,act:true,
+        txt:`${l} · ${sm.cultivo||"–"}\nsembrado ${fd(sm.fecha_siembra)}`};
     }
     if(capaMapa==="riego"){
       const r=rg[K(l)]; const pct=r?.cumplimiento_pct;
@@ -6410,7 +6415,12 @@ function pintarFranja(){
   const d7=new Date(Date.now()-7*864e5).toISOString().slice(0,10);
   el("franja").innerHTML=`
     <div class="frtit">
-      <b>${nf(tot,0)} ha</b> sembradas en ${R.length} lotes
+      <b>${nf(tot,0)} ha</b> planificadas en ${R.length} lotes${(()=>{
+        const sb=idxSiembra();
+        const hs=R.filter(r=>yaSembrado(sb[K(r.lote)]))
+                  .reduce((a,r)=>a+(Number(r.superficie_ha)||0),0);
+        return hs<tot ? ` · <b>${nf(hs,0)} ha</b> sembradas` : "";
+      })()}
       <span>${R.filter(r=>r.fecha&&r.fecha>=d7).length} recorridos esta semana</span>
     </div>
     <div class="frbar">${seg.map(([c,,v])=>
@@ -7435,6 +7445,12 @@ let cicloSel="verano";
 
 const CICLON={invierno:"Invierno",primavera:"Primavera",verano:"Verano"};
 
+// Una fila en siembras es el PLAN del lote. Sembrado de verdad es el que
+// tiene fecha, y no una fecha futura: el maíz tardío figura planificado
+// entero y todavía no entró la sembradora.
+const HOY=()=>new Date().toISOString().slice(0,10);
+const yaSembrado=s=>!!(s && s.fecha_siembra && String(s.fecha_siembra)<=HOY());
+
 function lotesCiclo(c){
   const sb=idxSiembra();
   return Object.values(sb).filter(s=>(s.ciclo||null)===c);
@@ -7443,28 +7459,24 @@ function lotesCiclo(c){
 function pintarHome(){
   try{ pintarCabecera(); }catch(e){}
   if(!el("titular")) return;
-  const sb=idxSiembra();
   document.querySelectorAll(".ciclos .cbtn").forEach(b=>{
     const n=lotesCiclo(b.dataset.c).length;
     b.setAttribute("aria-pressed", b.dataset.c===cicloSel ? "true" : "false");
-    const et=b.querySelector(".cn"); const txt=n?`<span class="cn">${n}</span>`:"";
-    if(et) et.remove();
-    if(n) b.insertAdjacentHTML("beforeend", txt);
+    const et=b.querySelector(".cn"); if(et) et.remove();
+    if(n) b.insertAdjacentHTML("beforeend", `<span class="cn">${n}</span>`);
   });
 
   const L=lotesCiclo(cicloSel);
   const ha=L.reduce((a,s)=>a+(Number(s.ha)||0),0);
-  const sinSembrar=cicloSel==="verano" ? lotesSinSembrar() : {lotes:[],ha:0};
+  const hechos=L.filter(yaSembrado), haHecha=hechos.reduce((a,s)=>a+(Number(s.ha)||0),0);
+  const falta=ha-haHecha;
+  const sinPlan=lotesSinSembrar();
 
-  el("titular").innerHTML = cicloSel==="verano"
-    ? (sinSembrar.ha>0
-        ? `Quedan <i>${nf(sinSembrar.ha,0)} ha</i> por sembrar de verano.`
-        : `Verano sembrado: <i>${nf(ha,0)} ha</i> en pie.`)
-    : cicloSel==="primavera"
-      ? `Primavera: <i>${nf(ha,0)} ha</i> en ${L.length} lotes.`
-      : `Invierno: <i>${nf(ha,0)} ha</i> en ${L.length} lotes.`;
+  el("titular").innerHTML = falta>0
+    ? `Faltan <i>${nf(falta,0)} ha</i> por sembrar de ${CICLON[cicloSel].toLowerCase()}.`
+    : `${CICLON[cicloSel]}: <i>${nf(haHecha,0)} ha</i> sembradas en ${hechos.length} lotes.`;
 
-  cifrasHome(L, ha, sinSembrar);
+  cifrasHome(L, ha, haHecha, falta, hechos.length, sinPlan);
   mapaHome();
   atencionHome(L);
 }
@@ -7476,20 +7488,19 @@ function lotesSinSembrar(){
   return {lotes:out, ha:out.reduce((a,l)=>a+(haDe(l)),0)};
 }
 
-function cifrasHome(L, ha, sinSembrar){
-  const rg=idxRiego();
-  const regados=L.filter(s=>rg[K(s.lote)]?.mm_aplicado>0);
-  const mm=regados.reduce((a,s)=>a+Number(rg[K(s.lote)].mm_aplicado||0),0);
-  const c=[["Superficie",nf(ha,0),"ha",`${L.length} lotes · ${CICLON[cicloSel].toLowerCase()}`]];
-  if(cicloSel==="verano" && sinSembrar.ha>0)
-    c.push(["Por sembrar",nf(sinSembrar.ha,0),"ha",`${sinSembrar.lotes.length} lotes sin cargar`]);
+function cifrasHome(L, ha, haHecha, falta, nHechos, sinPlan){
+  const c=[["Superficie",nf(ha,0),"ha",`${L.length} lotes planificados · ${CICLON[cicloSel].toLowerCase()}`]];
+  if(falta>0){
+    c.push(["Sembrado",nf(haHecha,0),"ha",
+            `${nHechos} de ${L.length} lotes · ${Math.round(ha?haHecha/ha*100:0)} %`]);
+    c.push(["Por sembrar",nf(falta,0),"ha",`${L.length-nHechos} lotes con plan`]);
+  }
+  if(sinPlan.ha>0)
+    c.push(["Sin plan cargado",nf(sinPlan.ha,0),"ha",`${sinPlan.lotes.length} lotes con planimetría`]);
   const B=barbechoVerde();
   if(cicloSel==="verano" && B.lotes.length)
     c.push(["Barbecho con verde",nf(B.ha,0),"ha",
             `${B.lotes.length} ${B.lotes.length===1?"lote":"lotes"} antes de sembrar`]);
-  if(regados.length)
-    c.push(["Riego",nf(regados.length?mm/regados.length:0,0),"mm",
-            `promedio de ${regados.length} lotes regados`]);
   el("cifras").innerHTML=c.map(([t,v,u,n])=>
     `<div class="cifra"><dt>${esc(t)}</dt><dd>${v}<span>${esc(u)}</span></dd>
      <div class="nota">${esc(n)}</div></div>`).join("");
@@ -7517,7 +7528,11 @@ function leyendaHome(caja){
   try{
     caja.querySelectorAll("path[data-lote]").forEach(pa=>{
       const l=pa.dataset.lote, c=pa.getAttribute("fill");
-      if((sb[K(l)]?.ciclo||null)!==cicloSel && capaHome!=="siembra") return;
+      if(sb[K(l)] && (sb[K(l)].ciclo||null)!==cicloSel) return;
+      if(!sb[K(l)]){
+        if(capaHome!=="siembra" && capaHome!=="cultivo") return;
+        if(/^(iri|and)/i.test(l)) return;   // campos alquilados, como en las cifras
+      }
       const r=refKey(l,{fill:c}); if(!r||!r.t) return;
       (g[r.t]=g[r.t]||{c:r.c||c, ha:0}).ha += Number(sb[K(l)]?.ha) || haDe(l);
     });
@@ -7620,17 +7635,25 @@ function tarjetaBarbecho(){
 }
 
 function tarjetaSinSembrar(){
-  const S_=lotesSinSembrar();
-  if(!S_.lotes.length) return "";
-  const porSec={};
-  S_.lotes.forEach(l=>{ const s=seccion(l)||"–"; porSec[s]=(porSec[s]||0)+(haDe(l)); });
-  const filas=Object.entries(porSec).sort((a,b)=>b[1]-a[1]).slice(0,4)
-    .map(([s,h])=>`<li><span class="lt">${esc(s)}</span>
-      <span class="ds">sección</span><span class="vl">${nf(h,0)} ha</span></li>`).join("");
-  return tarj("var(--cel)","Sin siembra cargada",
-    `${S_.lotes.length} lotes`,"",filas,
-    `Son lotes con planimetría que todavía no tienen siembra en la campaña:
-     o están por sembrar, o falta cargarlos.`);
+  const L=lotesCiclo(cicloSel).filter(x=>!yaSembrado(x));
+  if(!L.length) return "";
+  const porCul={};
+  L.forEach(x=>{ const c=x.actividad||x.cultivo||"sin cultivo";
+    const o=porCul[c]=porCul[c]||{ha:0,n:0}; o.ha+=Number(x.ha)||0; o.n++; });
+  const tot=L.reduce((a,x)=>a+(Number(x.ha)||0),0);
+  const filas=Object.entries(porCul).sort((a,b)=>b[1].ha-a[1].ha).slice(0,5)
+    .map(([c,o])=>`<li><span class="lt">${nf(o.ha,0)}</span>
+      <span class="ds">ha de ${esc(c.toLowerCase())}</span>
+      <span class="vl">${o.n} ${o.n===1?"lote":"lotes"}</span></li>`).join("");
+  const nada=Object.entries(porCul).filter(([c])=>{
+    const tot_=lotesCiclo(cicloSel).filter(x=>(x.actividad||x.cultivo)===c);
+    return tot_.length && !tot_.some(yaSembrado);
+  }).map(([c])=>c.toLowerCase());
+  return tarj("var(--cel)","Lo que falta sembrar",`${nf(tot,0)} ha`,"",filas,
+    nada.length
+      ? `Todavía no arrancó ${nada.join(", ")}. Son lotes con el plan cargado
+         y sin fecha de siembra; cuando se cargue la fecha salen de acá.`
+      : `Son lotes con el plan cargado y sin fecha de siembra.`);
 }
 
 let capaHome="cultivo";
