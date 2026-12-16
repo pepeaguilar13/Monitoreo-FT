@@ -1605,7 +1605,7 @@ const CAMPANIA = "26/27";
 // nadie mira. Lo viejo se pide recién cuando se lo necesita.
 const INICIO_CAMP=(()=>{const a=2000+parseInt(String(CAMPANIA).slice(0,2),10);
   return isNaN(a)?"2026-04-01":`${a}-04-01`;})();
-const BUILD = "v109 · 16-12 · campañas escritas de cualquier forma";   // subí este número en cada cambio
+const BUILD = "v110 · 16-12 · el asistente sigue el hilo";   // subí este número en cada cambio
 </script>
 
 <header><div class="hd">
@@ -8028,6 +8028,27 @@ const normCiclo=c=>({lote:c.lote, cultivo:c.cultivo, actividad:c.actividad||c.cu
 const ciclosDe=l=>(S.ciclos||[]).filter(c=>K(c.lote)===K(l))
   .sort((a,b)=>(a.orden||0)-(b.orden||0)).map(normCiclo);
 
+// Memoria corta de la conversación. "Y qué variedad es?" se entiende sólo
+// si se sabe de qué lote venía hablando. Regla simple y previsible: si la
+// pregunta nueva no nombra ningún lote, sección, cultivo, variedad ni
+// campaña, hereda los de la anterior; si nombra alguno, arranca limpia,
+// salvo la campaña, que se mantiene mientras no se diga otra.
+let pregCtx=null;
+function pregHeredar(q){
+  if(!pregCtx) return q;
+  const nombra = q.lote||q.sec||q.cul||q.vari||q.sis;
+  // "y en 21/22?" sólo cambia la campaña: lo demás sigue siendo lo de antes
+  if(!nombra){
+    return {...q, lote:pregCtx.lote, sec:pregCtx.sec, cul:pregCtx.cul,
+            vari:pregCtx.vari, sis:pregCtx.sis,
+            camp: q.camp || pregCtx.camp,
+            qué: q.qué || pregCtx.qué, _hered:true};
+  }
+  // nombró otro lote o cultivo: la pregunta sigue siendo la misma
+  return {...q, camp: q.camp || pregCtx.camp,
+          qué: q.qué || pregCtx.qué, _hered: !q.qué && !!pregCtx.qué};
+}
+
 // ---- a qué lotes mira la pregunta ----
 function pregLotes(q){
   const sb=idxSiembra();
@@ -8230,6 +8251,14 @@ function pregAlerta(q){
 
 function pregVariedad(q){
   const L=pregLotes(q);
+  // un solo lote: la respuesta es su variedad, no una tabla de una fila
+  if(q.lote && L.length && L.length<=2){
+    const v0=L.map(x=>x.variedad).filter(Boolean);
+    if(v0.length) return {big:esc([...new Set(v0)].join(" + ")), uni:"",
+      det:`${esc(q.lote)} · ${esc(L[0].cultivo||"–")}${L[0].ciclo?" ("+esc(L[0].ciclo)+")":""}`
+        + ` · ${nf(L.reduce((a,x)=>a+(Number(x.ha)||0),0),0)} ha`,
+      fuente:"Variedad cargada en la siembra."};
+  }
   const por={};
   L.forEach(s=>{const v=s.variedad||"sin variedad";
     const o=por[v]=por[v]||{ha:0,n:0}; o.ha+=Number(s.ha)||0; o.n++;});
@@ -8337,6 +8366,7 @@ function abrirPreg(){
   ta.addEventListener("keydown",e=>{
     if(e.key==="Enter" && !e.shiftKey){e.preventDefault(); pregMandar(ta.value);}});
   pregTips();
+  pregCtx=null;
   if(!pregN) pregDecir("app",{det:
     `Te contesto con lo que la app ya tiene cargado: riego, recorridas, imágenes y siembra.
      Preguntame por un lote, una sección, un cultivo o una variedad. Si no sé algo te lo digo,
@@ -8401,7 +8431,10 @@ async function pregMandar(txt){
   txt=String(txt||"").trim(); if(!txt) return;
   const ta=el("pregTxt"); if(ta){ ta.value=""; ta.style.height="auto"; }
   pregDecir("yo", txt);
-  const q=pregLeer(txt);
+  let q=pregHeredar(pregLeer(txt));
+  if(q.lote||q.sec||q.cul||q.vari||q.sis||q.camp)
+    pregCtx={lote:q.lote, sec:q.sec, cul:q.cul, vari:q.vari, sis:q.sis,
+             camp:q.camp, qué:q.qué};
   // Si mira para atrás y la serie sólo tiene esta campaña, se trae el resto
   // antes de contestar: más vale esperar un segundo que responder de menos.
   if(q.qué==="ndvi" && miraAtras(txt) && ndviViejo!=="listo"){
@@ -8437,6 +8470,8 @@ async function pregMandar(txt){
     else if(q.lote)             r=pregResumenLote(q);
   }catch(e){ r=null; }
   if(!r){ pregDecir("app",{det: pregNoSe(q)}); return; }
+  if(q._hered && r.fuente)
+    r.fuente=`Sobre ${pregDonde(q).replace(/^en /,"").replace(/^de la /,"")}. `+r.fuente;
   pregDecir("app", r);
 }
 
