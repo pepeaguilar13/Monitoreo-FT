@@ -1626,7 +1626,7 @@ const CAMPANIA = "26/27";
 // nadie mira. Lo viejo se pide recién cuando se lo necesita.
 const INICIO_CAMP=(()=>{const a=2000+parseInt(String(CAMPANIA).slice(0,2),10);
   return isNaN(a)?"2026-04-01":`${a}-04-01`;})();
-const BUILD = "v111 · 16-12 · de costado y a pantalla completa";   // subí este número en cada cambio
+const BUILD = "v112 · 16-12 · el mapa se mueve bien";   // subí este número en cada cambio
 </script>
 
 <header><div class="hd">
@@ -4582,6 +4582,7 @@ function ifsAjustarVisor(){
   const vb=`${vx.toFixed(1)} ${vy.toFixed(1)} ${vw.toFixed(1)} ${vh.toFixed(1)}`;
   svg.setAttribute("viewBox",vb);
   svg.dataset.vbAuto=vb;
+  svg._rebase?.();   // el zoom aprende el encuadre nuevo
 }
 
 // Al girar el aparato cambia la forma del visor. Se reencuadra, y si quedó
@@ -5134,8 +5135,16 @@ function habilitarZoom(svg){
   // El mapa se maneja solo: sin esto, el pinch se lo lleva el zoom del
   // navegador y la página queda agrandada sin forma cómoda de volver.
   svg.style.touchAction="none";
-  const vb0=svg.getAttribute("viewBox").split(" ").map(Number);
+  let vb0=svg.getAttribute("viewBox").split(" ").map(Number);
   let vb=[...vb0], arr=null, pinza=null;
+  // Al girar el aparato el visor cambia de forma y el mapa se reencuadra.
+  // Si el zoom sigue con el encuadre viejo como tope, al primer toque lo
+  // recorta de nuevo: el campo se achica y quedan bandas a los costados.
+  svg._rebase=()=>{
+    vb0=svg.getAttribute("viewBox").split(" ").map(Number);
+    vb=[...vb0];
+    svg.style.cursor="";
+  };
 
   const aplicar=()=>{
     // nunca mas ancho que el encuadre inicial, y nunca fuera de sus bordes
@@ -5173,7 +5182,15 @@ function habilitarZoom(svg){
   ["pointerup","pointercancel","pointerleave"].forEach(ev=>
     svg.addEventListener(ev,()=>{arr=null; svg.style.cursor=vb[2]<vb0[2]*0.995?"grab":"";}));
 
+  // Si se arrastró, el dedo no estaba eligiendo un lote: sin esto, al
+  // soltar sobre un lote se abría su ficha y el gesto se sentía roto.
+  let movio=false, vel=null, inercia=null;
+  svg.addEventListener("click",e=>{
+    if(movio){ e.stopPropagation(); e.preventDefault(); movio=false; }
+  },true);
+
   svg.addEventListener("touchstart",e=>{
+    movio=false; cancelAnimationFrame(inercia); vel=null;
     if(e.touches.length===2){
       const a=e.touches[0], b=e.touches[1];
       pinza={d:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY),
@@ -5189,12 +5206,33 @@ function habilitarZoom(svg){
       escalar(pinza.d/d,pinza.cx,pinza.cy);
       pinza.d=d;
     }else if(e.touches.length===1&&arr){
-      e.preventDefault();   // si no, el navegador scrollea en vez de mover el mapa
+      // Sólo se traga el gesto si hay algo que mover: con el campo entero a
+      // la vista, trabar el dedo da sensación de app colgada.
+      if(vb[2]>=vb0[2]*0.995 && vb[3]>=vb0[3]*0.995) return;
+      e.preventDefault();
       const r=svg.getBoundingClientRect();
-      vb[0]=arr.vx-(e.touches[0].clientX-arr.x)/r.width*vb[2];
-      vb[1]=arr.vy-(e.touches[0].clientY-arr.y)/r.height*vb[3]; aplicar();
+      const dx=e.touches[0].clientX-arr.x, dy=e.touches[0].clientY-arr.y;
+      if(Math.abs(dx)>4||Math.abs(dy)>4) movio=true;
+      const px=vb[0], py=vb[1];
+      vb[0]=arr.vx-dx/r.width*vb[2];
+      vb[1]=arr.vy-dy/r.height*vb[3]; aplicar();
+      vel={x:vb[0]-px, y:vb[1]-py};
     }},{passive:false});
-  svg.addEventListener("touchend",()=>{pinza=null; arr=null;},{passive:true});
+  // Un empujón sigue de largo y frena, como cualquier mapa: sin esto hay
+  // que arrastrar de a pedacitos para cruzar el campo.
+  svg.addEventListener("touchend",()=>{
+    pinza=null; arr=null;
+    if(!vel || (Math.abs(vel.x)<1 && Math.abs(vel.y)<1)) { vel=null; return; }
+    let v2_={...vel};
+    const paso=()=>{
+      v2_.x*=0.92; v2_.y*=0.92;
+      if(Math.abs(v2_.x)<0.5 && Math.abs(v2_.y)<0.5) return;
+      vb[0]+=v2_.x; vb[1]+=v2_.y; aplicar();
+      inercia=requestAnimationFrame(paso);
+    };
+    inercia=requestAnimationFrame(paso);
+    vel=null;
+  },{passive:true});
 
   svg.addEventListener("dblclick",e=>{e.preventDefault(); vb=[...vb0]; aplicar();});
 
