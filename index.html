@@ -1265,8 +1265,12 @@ details summary{cursor:pointer;font-size:12px;color:var(--ink2);padding:4px 0}
 .ifs-ti:first-child{margin-top:2px}
 .ifs-nota{color:#8E9A82;font-size:11.5px;line-height:1.55;margin:8px 2px 0}
 
+/* El desvanecido del borde avisa que la fila de fechas sigue. En el teléfono
+   se descubre arrastrando; con mouse, no. */
 .ifs-fechas{display:flex;gap:7px;overflow-x:auto;margin:0 -20px;padding:2px 20px 8px;
-  scrollbar-width:none}
+  scrollbar-width:none;
+  -webkit-mask-image:linear-gradient(to right,#000 calc(100% - 34px),transparent);
+  mask-image:linear-gradient(to right,#000 calc(100% - 34px),transparent)}
 .ifs-fechas::-webkit-scrollbar{display:none}
 .ifs-fe{flex:none;border:1px solid rgba(255,255,255,.13);background:rgba(255,255,255,.06);
   border-radius:13px;padding:7px 11px;color:#C6CFB8;font-size:11px;cursor:pointer;
@@ -1300,7 +1304,7 @@ details summary{cursor:pointer;font-size:12px;color:var(--ink2);padding:4px 0}
 .ifs-barra{position:relative;height:16px;flex:1}
 .ifs-barra u{position:absolute;top:0;bottom:0;left:50%;width:1px;background:rgba(255,255,255,.2)}
 .ifs-barra i{position:absolute;top:2px;height:12px;border-radius:3px}
-.ifs-ch{position:relative;height:200px;margin:2px 0 8px}
+.ifs-ch{position:relative;height:205px;margin:2px 0 8px}
 .ifs-vacio{color:#8E9A82;font-size:12.5px;padding:18px 2px;line-height:1.55}
 .ifs-aviso{position:absolute;left:50%;transform:translateX(-50%);top:70px;z-index:8;
   background:rgba(26,34,23,.93);backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.15);
@@ -1309,6 +1313,7 @@ details summary{cursor:pointer;font-size:12px;color:var(--ink2);padding:4px 0}
 
 /* en pantalla ancha la hoja pasa a columna, como el mapa de una compu */
 @media (min-width:900px){
+  .ifs-ch{height:clamp(250px,40vh,470px)}
   .ifs{--mapbot:0px}
   .ifs-sheet{top:0;bottom:0;left:0;right:auto;width:396px;height:100%;border-radius:0;
     border-top:none;border-right:1px solid rgba(255,255,255,.13);
@@ -1333,7 +1338,7 @@ details summary{cursor:pointer;font-size:12px;color:var(--ink2);padding:4px 0}
 const SUPABASE_URL = window.SUPA_URL || "https://bnaurkovjdnclxtzvdsf.supabase.co";
 const SUPABASE_ANON_KEY = window.SUPA_KEY || "";
 const CAMPANIA = "26/27";
-const BUILD = "v93 · 16-12 · explorador de imágenes";   // subí este número en cada cambio
+const BUILD = "v94 · 16-12 · explorador de imágenes";   // subí este número en cada cambio
 </script>
 
 <header><div class="hd">
@@ -4341,8 +4346,9 @@ function ifsCurvas(){
         x: ifsEje==="dds"
           ? {type:"linear",title:{display:true,text:"días desde siembra",color:"#8E9A82"},
              ticks:{color:"#8E9A82"},grid:{color:"rgba(255,255,255,.08)"}}
-          : {type:"category",ticks:{color:"#8E9A82",maxTicksLimit:6},
-             grid:{color:"rgba(255,255,255,.08)"}},
+          : {type:"category",grid:{color:"rgba(255,255,255,.08)"},
+             ticks:{color:"#8E9A82",maxTicksLimit:6,maxRotation:0,autoSkip:true,
+               callback(v){ return fd(this.getLabelForValue(v)); }}},
         y:{ticks:{color:"#8E9A82"},grid:{color:"rgba(255,255,255,.08)"},
            title:{display:true,text:"NDVI",color:"#8E9A82"}}},
       plugins:{legend:{labels:{color:"#D7DECB",boxWidth:11,font:{size:10}}}}}});
