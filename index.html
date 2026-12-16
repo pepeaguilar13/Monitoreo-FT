@@ -181,7 +181,6 @@ a.hcard{text-decoration:none;color:inherit}
 .hcard[data-go=siembra]{--ac:var(--g600)}
 .hcard[data-go=cosecha]{--ac:#B58A2E}
 .hcard[data-go=resumen]{--ac:var(--g800)}
-#hcImg{--ac:#5C8FA8}
 .hcard.apagada::before{opacity:.3}
 .hcard .hi{font-family:'Instrument Serif',serif;font-size:27px;line-height:1.05;letter-spacing:-.01em}
 .hcard .hd2{font-size:12.5px;color:var(--ink2);line-height:1.4}
@@ -1190,6 +1189,91 @@ canvas{max-width:100%;display:block}
 }
 .chartbox canvas{position:absolute;inset:0;width:100%!important;height:100%!important}
 details summary{cursor:pointer;font-size:12px;color:var(--ink2);padding:4px 0}
+/* ── Barra de abajo ─────────────────────────────────────────────────────
+   La navegación va acá: lo que se mira queda en la barra y lo que se
+   carga, detrás del +. Viene del diseño que acordamos en la maqueta. */
+.dock{position:fixed;left:50%;transform:translateX(-50%);
+  bottom:max(12px,env(safe-area-inset-bottom));z-index:50;
+  display:flex;align-items:center;gap:2px;
+  background:var(--panel);border:1px solid var(--line);
+  border-radius:999px;padding:6px 8px 6px 6px;
+  box-shadow:0 10px 34px -10px rgba(16,21,15,.3),0 2px 8px -2px rgba(16,21,15,.14);
+  max-width:calc(100vw - 20px)}
+@media (prefers-color-scheme:dark){.dock{box-shadow:0 10px 34px -8px rgba(0,0,0,.65)}}
+.dock .logo{width:40px;height:40px;border-radius:50%;flex:none;
+  background:var(--g700);color:#F4F2EA;border:0;cursor:pointer;
+  font-family:"Instrument Serif",Georgia,serif;font-size:21px;line-height:1;
+  display:grid;place-items:center;transition:transform .14s}
+.dock .logo:hover{transform:scale(1.06)}
+.dock .logo:focus-visible{outline:2px solid var(--g700);outline-offset:2px}
+.dk{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;
+  background:none;border:0;cursor:pointer;color:var(--ink2);font:inherit;
+  padding:5px 4px 3px;border-radius:14px;flex:1 1 auto;min-width:64px;
+  transition:color .14s}
+.dk{text-decoration:none}
+.dk:hover{color:var(--ink)}
+.dk svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;
+  stroke-linecap:round;stroke-linejoin:round;flex:none}
+.dk .tx{font-size:9.5px;letter-spacing:.01em;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.dk[aria-current="page"]{color:var(--g700)}
+.dk[aria-current="page"] .ico{background:var(--g700);color:#F4F2EA}
+.dk .ico{display:grid;place-items:center;width:34px;height:26px;border-radius:999px;
+  transition:background .16s}
+@media (prefers-color-scheme:dark){.dk[aria-current="page"] .ico{color:#10150F}}
+.dk .pt{position:absolute;bottom:-1px;left:50%;transform:translateX(-50%);
+  width:4px;height:4px;border-radius:50%;background:var(--g700);opacity:0}
+.dk[aria-current="page"] .pt{opacity:1}
+.dk .bdg{position:absolute;top:3px;right:calc(50% - 16px);width:8px;height:8px;
+  border-radius:50%;background:#B4452F;border:1.5px solid var(--panel)}
+@media (max-width:420px){
+  .dock{gap:0;padding:5px 6px 5px 5px;left:10px;right:10px;transform:none;
+    max-width:none;justify-content:space-between}
+  .dock .logo{width:36px;height:36px;font-size:19px}
+  .dk{padding:4px 0 3px;min-width:0}
+  .dk .tx{font-size:9px}
+  .dk .ico{width:30px;height:24px}
+  .dk .bdg{right:calc(50% - 14px)}
+}
+
+
+/* ---- el + del medio y su menú ---- */
+.dock .mas{width:46px;height:46px;border-radius:50%;flex:none;border:0;cursor:pointer;
+  background:var(--g700);color:#F4F2EA;font-size:27px;line-height:1;font-weight:300;
+  display:grid;place-items:center;margin:0 4px;
+  box-shadow:0 4px 14px -4px color-mix(in srgb,var(--g700) 70%,transparent);
+  transition:transform .16s}
+.dock .mas:hover{transform:scale(1.07)}
+.dock .mas[aria-expanded="true"]{transform:rotate(45deg)}
+@media (prefers-color-scheme:dark){.dock .mas{color:#10150F}}
+.dock .mas.on{box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--g700)}
+@media (max-width:420px){.dock .mas{width:42px;height:42px;font-size:25px;margin:0 2px}}
+
+.velo{position:fixed;inset:0;z-index:48;background:rgba(16,21,15,.3);
+  backdrop-filter:blur(2px)}
+.menu{position:fixed;z-index:51;left:50%;transform:translateX(-50%);
+  bottom:calc(84px + env(safe-area-inset-bottom));width:min(400px,calc(100vw - 24px));
+  background:var(--panel);border:1px solid var(--line);border-radius:20px;
+  padding:9px;box-shadow:0 18px 44px -14px rgba(16,21,15,.4)}
+.menu .mt{font-family:'Geist Mono',monospace;font-size:10px;letter-spacing:.08em;
+  text-transform:uppercase;color:var(--ink3);margin:7px 10px 8px}
+.menu button{display:flex;align-items:center;gap:12px;width:100%;text-align:left;
+  font:inherit;color:inherit;background:none;border:0;cursor:pointer;
+  padding:11px 10px;border-radius:14px;transition:background .12s}
+.menu button:hover,.menu button:focus-visible{background:var(--line);outline:none}
+.menu .mi{width:40px;height:40px;border-radius:13px;flex:none;display:grid;
+  place-items:center;background:var(--g700);color:#F4F2EA}
+@media (prefers-color-scheme:dark){.menu .mi{color:#10150F}}
+.menu .mi svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;
+  stroke-linecap:round;stroke-linejoin:round}
+.menu .mx{min-width:0}
+.menu .mx b{display:block;font-size:15px;font-weight:600}
+.menu .mx span{font-size:12px;color:var(--ink2)}
+
+
+/* el dock flota: el contenido necesita lugar abajo para no quedar tapado */
+body{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+body.sin-dock{padding-bottom:0}
 /* ── Imágenes a pantalla completa ─────────────────────────────────────────
    El mapa manda y lo demás vive en una hoja que sube y baja, como el mapa
    de un teléfono. Es la misma idea del modo recorrida: una capa propia por
@@ -1339,7 +1423,7 @@ details summary{cursor:pointer;font-size:12px;color:var(--ink2);padding:4px 0}
 const SUPABASE_URL = window.SUPA_URL || "https://bnaurkovjdnclxtzvdsf.supabase.co";
 const SUPABASE_ANON_KEY = window.SUPA_KEY || "";
 const CAMPANIA = "26/27";
-const BUILD = "v95 · 16-12 · imágenes desde el inicio";   // subí este número en cada cambio
+const BUILD = "v96 · 16-12 · barra de abajo";   // subí este número en cada cambio
 </script>
 
 <header><div class="hd">
@@ -1424,15 +1508,6 @@ const BUILD = "v95 · 16-12 · imágenes desde el inicio";   // subí este núme
       <span class="hi">Resumen</span>
       <span class="hd2">Estado de todos los lotes de la campaña</span>
       <span class="hs" id="hsRes"></span>
-    </button>
-  </div>
-  <p class="hsec">Mirar desde arriba</p>
-  <div class="home home2">
-    <button class="hcard hlink" id="hcImg">
-      <span class="hico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7l6-3 6 3 6-3v13l-6 3-6-3-6 3z"/><path d="M9 4v13M15 7v13"/></svg></span>
-      <span class="hi">Imágenes <span class="harr">→</span></span>
-      <span class="hd2">El campo entero por satélite · NDVI de cada pasada · comparar cultivos, variedades y fechas de siembra · cómo viene contra años anteriores</span>
-      <span class="hs" id="hsImg"></span>
     </button>
   </div>
   <p class="hsec">Planificar y regar</p>
@@ -4060,6 +4135,7 @@ const ifsFs=r=>r.dds==null?null:
   new Date(new Date(r.fecha+"T00:00:00Z")-r.dds*864e5).toISOString().slice(0,10);
 
 function abrirImagenes(){
+  try{ dockOcultar(true); }catch(e){}
   if(ifsAbierto) return;
   if(!S.ndviSerie.length){ alert("Todavía no hay imágenes de satélite cargadas."); return; }
   ifsAbierto=true;
@@ -4106,6 +4182,7 @@ function abrirImagenes(){
 }
 function ifsEsc(e){ if(e.key==="Escape") cerrarImagenes(); }
 function cerrarImagenes(){
+  try{ dockOcultar(false); }catch(e){}
   if(!ifsAbierto) return;
   ifsAbierto=false;
   document.removeEventListener("keydown",ifsEsc);
@@ -4463,6 +4540,7 @@ function ifsEnganchar(){
 }
 
 async function abrirRecorrida(){
+  try{ dockOcultar(true); }catch(e){}
   if(recAbierto) return;
   recAbierto=true;
   document.body.insertAdjacentHTML("beforeend",`
@@ -4479,6 +4557,7 @@ async function abrirRecorrida(){
 }
 function recEsc(e){ if(e.key==="Escape") cerrarRecorrida(); }
 function cerrarRecorrida(){
+  try{ dockOcultar(false); }catch(e){}
   recAbierto=false; recLote=null; recD=null;
   recWake?.release?.(); recWake=null;
   document.removeEventListener("keydown",recEsc);
@@ -6084,6 +6163,7 @@ function ir(v,sv){
   if(v==="cosecha") tablaCosecha();
   if(v==="resumen"&&subvista==="salud") requestAnimationFrame(salud);
   if(v==="resumen") requestAnimationFrame(render);
+  try{ dockMarcar(); }catch(e){}
   window.scrollTo({top:0,behavior:"instant"});
 }
 
@@ -6120,13 +6200,6 @@ function pintarHome(){
   const cos=controlesCosecha();
   el("hsCos").innerHTML=cos.length?`${cos.length} controles en la campaña`:"sin controles todavía";
   el("hsRes").innerHTML=`${R.length} lotes · ${crit?`<b>${crit} en crítico</b>`:"nada en crítico"} · ${sin} sin recorrer${finH?` · ${finH} ciclo terminado`:""}`;
-  // qué hay para mirar, sin tener que entrar
-  try{
-    const F=(S.ndviSerie&&S.ndviSerie.length)?sdFechasUtiles():[];
-    el("hsImg").innerHTML = F.length
-      ? `última pasada ${fd(F[0].fecha)} · ${F[0].lotes} lotes · ${F.length} fechas`
-      : "sin imágenes cargadas";
-  }catch(e){ el("hsImg").textContent=""; }
   [["monitoreo","hsMon"],["siembra","hsSie"],["cosecha","hsCos"]].forEach(([v,id])=>{
     if(!puedeCargar(v)) el(id).textContent="no habilitado";});
 }
@@ -7156,7 +7229,38 @@ function cReiniciar(){
 
 /* =========================== eventos =========================== */
 document.querySelectorAll(".hcard[data-go]").forEach(b=>b.onclick=()=>ir(b.dataset.go));
-el("hcImg").onclick=abrirImagenes;
+
+/* ── Barra de abajo ─────────────────────────────────────────────────────
+   Lo que se mira va en la barra; lo que se carga, detrás del +. Imágenes
+   no es una vista del router sino una capa, así que se abre aparte. */
+function dockMarcar(){
+  document.querySelectorAll("#dock .dk[data-go]").forEach(b=>
+    b.setAttribute("aria-current", b.dataset.go===vista ? "page" : "false"));
+  const m=el("btnMas");
+  if(m) m.classList.toggle("on", ["monitoreo","siembra","cosecha"].includes(vista));
+}
+function dockMenu(abrir){
+  el("menu").hidden=!abrir; el("velo").hidden=!abrir;
+  el("btnMas").setAttribute("aria-expanded", abrir?"true":"false");
+  if(abrir) el("menu").querySelector("button").focus();
+}
+function dockOcultar(si){
+  const d=el("dock"); if(d) d.hidden=!!si;
+  document.body.classList.toggle("sin-dock", !!si);
+}
+// El dock se escribe al final del documento, después de este script: si se
+// enganchara por id, acá todavía no existe. Por eso va por delegación.
+document.addEventListener("click", e=>{
+  const dk=e.target.closest("#dock [data-go]");
+  if(dk){ dockMenu(false); ir(dk.dataset.go); return; }
+  if(e.target.closest("#dkImg")){ dockMenu(false); abrirImagenes(); return; }
+  if(e.target.closest("#btnMas")){ dockMenu(el("menu").hidden); return; }
+  if(e.target.closest("#velo")){ dockMenu(false); return; }
+  const mi=e.target.closest("#menu button[data-ir]");
+  if(mi){ dockMenu(false); ir(mi.dataset.ir); }
+});
+document.addEventListener("keydown",e=>{ if(e.key==="Escape") dockMenu(false); });
+
 el("btnQuien").onclick=()=>pedirQuien();
 el("quienVolver").onclick=()=>pedirQuien();
 el("quienAtras").onclick=()=>{
@@ -7495,5 +7599,41 @@ else {
 }
 setInterval(()=>{if(S.key&&vista!=="monitoreo"&&vista!=="cosecha")cargar().catch(()=>{});},180000);
 </script>
+  <nav class="dock" id="dock" aria-label="Secciones">
+    <button class="logo" data-go="home" title="Inicio" aria-label="Inicio">T</button>
+    <button class="dk" data-go="resumen">
+      <span class="ico"><svg viewBox="0 0 24 24"><rect x="3.5" y="4" width="17" height="16" rx="2.5"/><path d="M8 9h8M8 13h8M8 17h5"/></svg></span>
+      <span class="tx">Resumen</span><span class="bdg" id="dkBdg"></span><span class="pt"></span></button>
+    <button class="dk" id="dkImg">
+      <span class="ico"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="8.5" cy="10" r="1.6"/><path d="M3.5 17.5 9 12.5l3.5 3 3-2.5 5 4.5"/></svg></span>
+      <span class="tx">Imágenes</span><span class="pt"></span></button>
+    <button class="mas" id="btnMas" aria-expanded="false" aria-haspopup="true"
+      aria-label="Cargar">+</button>
+    <a class="dk" href="protocolos.html">
+      <span class="ico"><svg viewBox="0 0 24 24"><path d="M6.5 3h8l4 4v14h-12z"/><path d="M14.5 3v4h4"/><path d="M9.5 12h5M9.5 16h3.5"/></svg></span>
+      <span class="tx">Protocolos</span><span class="pt"></span></a>
+    <a class="dk" href="https://pepeaguilar13.github.io/balance-hidrico-ft/">
+      <span class="ico"><svg viewBox="0 0 24 24"><path d="M12 3.5c3.4 4.5 5.6 7.7 5.6 10.4a5.6 5.6 0 0 1-11.2 0c0-2.7 2.2-5.9 5.6-10.4z"/><path d="M9.7 15.2a2.5 2.5 0 0 0 2.3 2.3"/></svg></span>
+      <span class="tx">Balance</span><span class="pt"></span></a>
+  </nav>
+
+<div class="velo" id="velo" hidden></div>
+<div class="menu" id="menu" hidden role="menu" aria-label="Qué cargar">
+  <p class="mt">Cargar a campo</p>
+  <button role="menuitem" data-ir="monitoreo">
+    <span class="mi"><svg viewBox="0 0 24 24"><path d="M12 5c4.2 0 7.6 3.1 9 7-1.4 3.9-4.8 7-9 7s-7.6-3.1-9-7c1.4-3.9 4.8-7 9-7z"/><circle cx="12" cy="12" r="2.6"/></svg></span>
+    <span class="mx"><b>Recorrida</b><span>malezas, plagas, enfermedades, suelo y stand</span></span></button>
+  <button role="menuitem" data-ir="siembra">
+    <span class="mi"><svg viewBox="0 0 24 24"><path d="M2.5 17.5c3.5-1.8 15.5-1.8 19 0"/><circle cx="5.6" cy="10.6" r="1.6" fill="currentColor" stroke="none"/><circle cx="10.4" cy="9.6" r="1.6" fill="currentColor" stroke="none"/><circle cx="14.4" cy="10.9" r="1.6" fill="currentColor" stroke="none"/><circle cx="19" cy="9.8" r="1.6" fill="currentColor" stroke="none"/></svg></span>
+    <span class="mx"><b>Medir CV</b><span>30 semillas sobre la cinta</span></span></button>
+  <button role="menuitem" data-ir="cosecha">
+    <span class="mi"><svg viewBox="0 0 24 24"><rect x="3" y="7.5" width="18" height="11" rx="2"/><ellipse cx="8.6" cy="12.6" rx="1.5" ry="1" fill="currentColor" stroke="none" transform="rotate(-25 8.6 12.6)"/><ellipse cx="13.4" cy="13.8" rx="1.5" ry="1" fill="currentColor" stroke="none" transform="rotate(20 13.4 13.8)"/><ellipse cx="16.8" cy="11.4" rx="1.5" ry="1" fill="currentColor" stroke="none" transform="rotate(-12 16.8 11.4)"/><path d="M8 7.5V5M16 7.5V5"/></svg></span>
+    <span class="mx"><b>Control de pérdida</b><span>lo que quedó atrás de la cosechadora, con el aro o la bandeja</span></span></button>
+  <button role="menuitem" data-ir="cosecha">
+    <span class="mi"><svg viewBox="0 0 24 24"><path d="M12 21.5V6"/><path d="M12 6.5 9.4 4.2M12 6.5l2.6-2.3"/><path d="M12 10.5 8.8 8.4M12 10.5l3.2-2.1"/><path d="M12 14.5 8.8 12.4M12 14.5l3.2-2.1"/><path d="M12 18.5 9 16.6M12 18.5l3-1.9"/></svg></span>
+    <span class="mx"><b>Estimación de rinde</b><span>lo que hay en pie antes de cosechar: granos por m² y peso de mil</span></span></button>
+</div>
+
+
 </body>
 </html>
