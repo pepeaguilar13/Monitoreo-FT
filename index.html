@@ -1605,7 +1605,7 @@ const CAMPANIA = "26/27";
 // nadie mira. Lo viejo se pide recién cuando se lo necesita.
 const INICIO_CAMP=(()=>{const a=2000+parseInt(String(CAMPANIA).slice(0,2),10);
   return isNaN(a)?"2026-04-01":`${a}-04-01`;})();
-const BUILD = "v106 · 16-12 · campañas anteriores";   // subí este número en cada cambio
+const BUILD = "v107 · 16-12 · riego por ciclo";   // subí este número en cada cambio
 </script>
 
 <header><div class="hd">
@@ -7916,15 +7916,20 @@ const sinTilde=t=>String(t||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/
 
 // ---- qué nombres conoce ----
 function pregDicc(){
-  if(pregDicc._c && pregDicc._n===S.siembras.length) return pregDicc._c;
+  const n_=S.siembras.length+(S.ciclos||[]).length;
+  if(pregDicc._c && pregDicc._n===n_) return pregDicc._c;
   const sb=idxSiembra();
   const lotes=Object.keys(GEO.p);
   const secs=[...new Set(lotes.map(l=>seccion(l)).filter(Boolean))];
-  const culs=[...new Set(Object.values(sb).map(s=>s.cultivo).filter(Boolean))];
-  const acts=[...new Set(Object.values(sb).map(s=>s.actividad).filter(Boolean))];
-  const vars=[...new Set(Object.values(sb).map(s=>s.variedad).filter(Boolean))];
+  const C=(S.ciclos||[]);
+  const culs=[...new Set([...Object.values(sb).map(s=>s.cultivo),
+                          ...C.map(c=>c.cultivo)].filter(Boolean))];
+  const acts=[...new Set([...Object.values(sb).map(s=>s.actividad),
+                          ...C.map(c=>c.actividad)].filter(Boolean))];
+  const vars=[...new Set([...Object.values(sb).map(s=>s.variedad),
+                          ...C.map(c=>c.variedad)].filter(Boolean))];
   const sis =[...new Set(Object.values(sb).map(s=>s.sistema).filter(Boolean))];
-  pregDicc._n=S.siembras.length;
+  pregDicc._n=n_;
   return (pregDicc._c={lotes,secs,culs:[...new Set([...culs,...acts])],vars,sis});
 }
 
@@ -7960,7 +7965,7 @@ function pregLeer(txt){
   const sis=halla(D.sis)[0]||null;
 
   const tiene=(...ws)=>ws.some(w=>t.includes(w));
-  let qué = tiene("mm","riego","regu","regar","regam","lamina","lámina","agua") ? "riego"
+  let qué = tiene("mm","rieg","reg","lamina","lámina","agua") ? "riego"
     : tiene("fenolog","feno","en que esta","en qué esta","estadio") ? "feno"
     : tiene("ndvi","satelit","imagen","vigor","verde") ? "ndvi"
     : tiene("rinde","rindio","rindió","cosech","kg/ha","quintal") ? "rinde"
@@ -7973,11 +7978,39 @@ function pregLeer(txt){
   return {qué, lote, sec, cul, vari, sis, grafico, txt};
 }
 
+// Un lote puede tener varios cultivos en la misma campaña: Q33 tuvo poroto
+// en primavera y ahora espera soja. idxSiembra sólo conoce el vigente, así
+// que para lo demás se mira v_mon_ciclo_lote, que trae uno por ciclo con su
+// cultivo y sus milímetros.
+const normCiclo=c=>({lote:c.lote, cultivo:c.cultivo, actividad:c.actividad||c.cultivo,
+  variedad:c.variedad, ha:c.ha, sistema:c.sistema, seccion:c.seccion,
+  fecha_siembra:c.fecha_siembra, ciclo:c.ciclo, _mm:c.mm_aplicado,
+  _mmPlan:c.mm_planificado, _cumpl:c.cumplimiento_pct,
+  _terminado:c.ciclo_estado==="terminado"});
+const ciclosDe=l=>(S.ciclos||[]).filter(c=>K(c.lote)===K(l))
+  .sort((a,b)=>(a.orden||0)-(b.orden||0)).map(normCiclo);
+
 // ---- a qué lotes mira la pregunta ----
 function pregLotes(q){
   const sb=idxSiembra();
+  const coincide=(s,c)=>sinTilde(s.cultivo||"").includes(sinTilde(c))
+                      || sinTilde(s.actividad||"").includes(sinTilde(c));
   let L=Object.values(sb);
-  if(q.lote) return L.filter(s=>K(s.lote)===K(q.lote));
+  // Si nombró un cultivo que ya no está sembrado, la pregunta es por un ciclo
+  // anterior: ahí la fuente es la de ciclos, no la siembra vigente.
+  if(q.cul && !L.some(s=>coincide(s,q.cul)) && (S.ciclos||[]).length)
+    L=(S.ciclos||[]).map(normCiclo);
+  if(q.lote){
+    const delLote=L.filter(s=>K(s.lote)===K(q.lote));
+    if(q.cul){
+      const c=delLote.filter(s=>coincide(s,q.cul));
+      if(c.length) return c;
+      // el cultivo que nombró no es el vigente del lote: se busca en sus ciclos
+      const cic=ciclosDe(q.lote).filter(s=>coincide(s,q.cul));
+      if(cic.length) return cic;
+    }
+    return delLote;
+  }
   if(q.sec)  L=L.filter(s=>sinTilde(s.seccion||seccion(s.lote))===sinTilde(q.sec));
   if(q.cul)  L=L.filter(s=>sinTilde(s.cultivo||"").includes(sinTilde(q.cul))
                         || sinTilde(s.actividad||"").includes(sinTilde(q.cul)));
@@ -8017,17 +8050,45 @@ const miraAtras=t=>{
 // se avisa: no se completa con estimaciones.
 function pregRiego(q){
   const rg=idxRiego(), L=pregLotes(q);
-  const con=L.filter(s=>rg[K(s.lote)]);
+  // Los milímetros salen del ciclo cuando la pregunta es por uno anterior:
+  // v_mon_riego_lote cruza con la siembra vigente, así que para Q33 —que ya
+  // pasó a soja— daba cero aunque el poroto se hubiera regado ocho veces.
+  const mmDe=(s,f)=>{
+    if(s._mm!=null && f==="mm_aplicado") return Number(s._mm)||0;
+    if(s._mmPlan!=null && f==="mm_planificado") return Number(s._mmPlan)||0;
+    if(s._mm!=null && f==="mm_pendiente")
+      return Math.max(0,(Number(s._mmPlan)||0)-(Number(s._mm)||0));
+    return Number(rg[K(s.lote)]?.[f])||0;
+  };
+  const tieneRiego=s=>s._mm!=null ? Number(s._mm)>0 || Number(s._mmPlan)>0 : !!rg[K(s.lote)];
+  const con=L.filter(tieneRiego);
   if(!con.length) return null;
-  const sum=f=>con.reduce((a,s)=>a+(Number(rg[K(s.lote)][f])||0),0);
+  const sum=f=>con.reduce((a,s)=>a+mmDe(s,f),0);
   const ha=con.reduce((a,s)=>a+(Number(s.ha)||0),0);
   const apl=sum("mm_aplicado"), plan=sum("mm_planificado"), pend=sum("mm_pendiente");
   // el promedio es por lote, no la suma: sumar mm de lotes distintos no significa nada
   const prom=apl/con.length;
-  const filas=con.map(s=>({c:[s.lote, s.cultivo||"–",
-      nf(Number(rg[K(s.lote)].mm_aplicado)||0,0)+" mm",
-      rg[K(s.lote)].cumplimiento_pct!=null?nf(rg[K(s.lote)].cumplimiento_pct,0)+" %":"–"]}))
+  const filas=con.map(s=>{
+      const cu=s._cumpl!=null?s._cumpl:rg[K(s.lote)]?.cumplimiento_pct;
+      return {c:[s.lote, (s.cultivo||"–")+(s._terminado?" (terminado)":""),
+        nf(mmDe(s,"mm_aplicado"),0)+" mm", cu!=null?nf(cu,0)+" %":"–"]};})
     .sort((a,b)=>parseFloat(b.c[2])-parseFloat(a.c[2])).slice(0,12);
+  if(con.length===1){
+    const s0=con[0];
+    return {big:nf(mmDe(s0,"mm_aplicado"),0), uni:"mm aplicados",
+      det:`${esc(s0.lote)} · ${esc(s0.cultivo||"–")}${s0.ciclo?" ("+esc(s0.ciclo)+")":""}`
+        + (s0._terminado?" · ciclo terminado":"")
+        + ` · ${nf(s0.ha||0,0)} ha`
+        + (mmDe(s0,"mm_planificado")>0
+            ? ` · ${nf(mmDe(s0,"mm_aplicado")/mmDe(s0,"mm_planificado")*100,0)} % del plan`:""),
+      fuente:`Riego cargado del ciclo${s0._terminado?" ya cerrado":""}.`
+        + (()=>{ const C=ciclosDe(s0.lote);
+            if(C.length<2 || q.cul) return "";
+            const otro=C.find(c=>sinTilde(c.cultivo||"")!==sinTilde(s0.cultivo||""));
+            return otro ? ` El lote también tuvo ${otro.cultivo} en ${otro.ciclo}`
+              + (otro._mm?` (${nf(otro._mm,0)} mm)`:"") + "; nombralo para ver ese ciclo." : "";
+          })()};
+  }
   return {big:nf(prom,0), uni:"mm promedio por lote",
     det:`${con.length} ${con.length===1?"lote regado":"lotes regados"} · ${nf(ha,0)} ha`
       + (plan>0?` · ${nf(apl/plan*100,0)} % del plan`:"")
@@ -8312,9 +8373,18 @@ function pregResumenLote(q){
   if(rg?.mm_aplicado!=null) f.push({c:["Riego", nf(rg.mm_aplicado,0)+" mm"]});
   if(m?.fenologia) f.push({c:["Fenología", m.fenologia+" · "+fd(m.fecha)]});
   if(nd?.ndvi_medio!=null) f.push({c:["NDVI", nf(nd.ndvi_medio,2)+(nd.dds!=null?" · "+nd.dds+" días":"")]});
+  const C=ciclosDe(q.lote);
+  if(C.length>1){
+    f.push({c:["—","—"]});
+    C.forEach(c=>f.push({c:[esc(c.ciclo||"ciclo"),
+      `${esc(c.cultivo||"–")}${c._terminado?" · terminado":""}${
+        c._mm?" · "+nf(c._mm,0)+" mm":""}`]}));
+  }
   return {big:esc(q.lote), uni:s.seccion?"sección "+s.seccion:"",
     cols:["Dato","Valor"], filas:f,
-    fuente:"Lo que hay cargado del lote. Preguntame por riego, fenología, NDVI o siembra para ver el detalle."};
+    fuente: C.length>1
+      ? "El lote tuvo más de un cultivo esta campaña. Nombrá el cultivo para ver el detalle de ese ciclo."
+      : "Lo que hay cargado del lote. Preguntame por riego, fenología, NDVI o siembra para ver el detalle."};
 }
 
 function pregNoSe(q){
