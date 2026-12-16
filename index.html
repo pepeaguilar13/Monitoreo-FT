@@ -1189,6 +1189,83 @@ canvas{max-width:100%;display:block}
 }
 .chartbox canvas{position:absolute;inset:0;width:100%!important;height:100%!important}
 details summary{cursor:pointer;font-size:12px;color:var(--ink2);padding:4px 0}
+
+/* ── Inicio ─────────────────────────────────────────────────────────────
+   El campo primero: el mapa manda, con el ciclo arriba y las cifras
+   abajo. Viene del diseño que acordamos en la maqueta. */
+:root{--tinta:#10150F;--verde-cl:#8FBF4A;--amb:#C8891C;--roj:#A8341A;--cel:#2E6E8E}
+@media (prefers-color-scheme:dark){:root{--verde-cl:#B6DC7C;--amb:#E0A638;--roj:#D96A4C;--cel:#6FB0CE}}
+
+.ciclos{display:flex;gap:7px;flex-wrap:wrap;margin:2px 0 14px;align-items:center}
+.ciclos .et{font-family:'Geist Mono',monospace;font-size:10.5px;letter-spacing:.07em;
+  text-transform:uppercase;color:var(--ink3);margin-right:4px}
+.cbtn{font:inherit;font-size:13.5px;padding:6px 15px;border-radius:999px;cursor:pointer;
+  background:var(--panel);color:var(--ink2);border:1px solid var(--line);transition:.12s}
+.cbtn:hover{border-color:var(--ink3)}
+.cbtn[aria-pressed="true"]{background:var(--g700);color:#F4F2EA;border-color:var(--g700)}
+.cbtn .cn{font-family:'Geist Mono',monospace;font-size:11px;opacity:.72;margin-left:6px}
+
+.campo{position:relative;background:var(--tinta);border-radius:18px;overflow:hidden;
+  padding:18px 18px 14px;margin-bottom:4px}
+.campo .enc{display:flex;align-items:flex-start;gap:20px;flex-wrap:wrap}
+.campo h1{margin:0;font-family:"Instrument Serif",Georgia,serif;
+  font-size:clamp(24px,4.6vw,38px);line-height:1.06;color:#F4F2EA;font-weight:400;
+  text-wrap:balance;max-width:16ch;flex:0 1 auto}
+.campo h1 i{font-style:italic;color:var(--verde-cl)}
+.campo .capas{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto;padding-top:5px}
+.campo .capas button{font:inherit;font-size:12.5px;padding:5px 12px;border-radius:999px;
+  cursor:pointer;background:transparent;color:#A8B29A;border:1px solid #2D3528;transition:.12s}
+.campo .capas button:hover{border-color:#4E5A44;color:#C9D2BC}
+.campo .capas button.on{background:#F4F2EA;color:#10150F;border-color:#F4F2EA}
+.minfo{display:flex;flex-wrap:wrap;align-items:baseline;gap:5px 13px;margin-top:12px;
+  min-height:21px;font-size:13px;color:#A8B29A;font-family:'Geist Mono',monospace}
+.minfo b{font-size:15px;font-weight:600;color:#F4F2EA;font-family:inherit}
+.minfo em{font-style:normal;color:var(--verde-cl)}
+.minfo .ph{color:#6E7A62}
+/* el mapa de la app se dibuja para fondo claro: acá va sobre la tinta */
+#homeMapa .mapa{background:transparent;border-radius:0;margin-top:6px;max-height:min(58vh,560px)}
+#homeMapa .mapawrap{margin:0}
+#homeMapa .mapatabla,#homeMapa .mapafull,#homeMapa .mapanota{display:none}
+.leyenda{display:flex;flex-wrap:wrap;gap:8px 15px;margin-top:10px;
+  font-family:'Geist Mono',monospace;font-size:11px;color:#8E9884}
+.leyenda span{display:inline-flex;align-items:center;gap:6px}
+.leyenda i{width:8px;height:8px;border-radius:50%;flex:none}
+
+
+.cifras{display:grid;grid-template-columns:repeat(auto-fit,minmax(146px,1fr));
+  gap:1px;background:var(--line);border:1px solid var(--line);border-radius:14px;
+  overflow:hidden;margin:16px 0}
+.cifra{background:var(--panel);padding:14px 15px 13px}
+.cifra dt{font-family:'Geist Mono',monospace;font-size:10.5px;letter-spacing:.06em;
+  text-transform:uppercase;color:var(--ink3);margin:0 0 5px}
+.cifra dd{margin:0;font-size:25px;line-height:1;font-weight:600;
+  font-variant-numeric:tabular-nums;color:var(--ink)}
+.cifra dd span{font-size:12.5px;font-weight:400;color:var(--ink2);margin-left:4px}
+.cifra .nota{font-size:11.5px;color:var(--ink2);margin-top:6px;line-height:1.35}
+
+#atencion h2{font-family:"Instrument Serif",Georgia,serif;font-size:22px;
+  font-weight:400;margin:22px 0 2px}
+#atencion .sub{font-size:12.5px;color:var(--ink2);margin:0 0 12px}
+.hoy{display:grid;grid-template-columns:repeat(auto-fit,minmax(255px,1fr));gap:12px}
+.hoy article{background:var(--panel);border:1px solid var(--line);border-radius:16px;
+  padding:14px 15px 12px;overflow:hidden}
+.hoy .cab{display:flex;align-items:center;gap:9px;margin-bottom:9px}
+.hoy .fr{width:4px;height:17px;border-radius:2px;flex:none}
+.hoy .cab b{font-size:14px;font-weight:600;line-height:1.25}
+.hoy .chip{margin-left:auto;font-family:'Geist Mono',monospace;font-size:10.5px;
+  padding:3px 8px;border-radius:999px;background:var(--line);color:var(--ink2);white-space:nowrap}
+.hoy .chip.rojo{background:color-mix(in srgb,var(--roj) 16%,transparent);color:var(--roj)}
+.hoy .chip.ambar{background:color-mix(in srgb,var(--amb) 18%,transparent);color:var(--amb)}
+.hoy .lista{list-style:none;margin:0;padding:0}
+.hoy .lista li{display:flex;align-items:baseline;gap:9px;padding:5px 0;
+  border-top:1px solid var(--line);font-size:13px}
+.hoy .lista li:first-child{border-top:0}
+.hoy .lt{font-family:'Geist Mono',monospace;font-weight:600;flex:none;min-width:38px}
+.hoy .ds{color:var(--ink2);font-size:12px;min-width:0;flex:1}
+.hoy .vl{margin-left:auto;font-family:'Geist Mono',monospace;font-size:12px;
+  color:var(--ink);white-space:nowrap}
+.hoy .pie{font-size:11.5px;color:var(--ink2);margin-top:9px;line-height:1.45;
+  padding-top:9px;border-top:1px solid var(--line)}
 /* ── Barra de abajo ─────────────────────────────────────────────────────
    La navegación va acá: lo que se mira queda en la barra y lo que se
    carga, detrás del +. Viene del diseño que acordamos en la maqueta. */
@@ -1423,7 +1500,7 @@ body.sin-dock{padding-bottom:0}
 const SUPABASE_URL = window.SUPA_URL || "https://bnaurkovjdnclxtzvdsf.supabase.co";
 const SUPABASE_ANON_KEY = window.SUPA_KEY || "";
 const CAMPANIA = "26/27";
-const BUILD = "v96 · 16-12 · barra de abajo";   // subí este número en cada cambio
+const BUILD = "v97 · 16-12 · el campo en el inicio";   // subí este número en cada cambio
 </script>
 
 <header><div class="hd">
@@ -1486,45 +1563,31 @@ const BUILD = "v96 · 16-12 · barra de abajo";   // subí este número en cada 
 <!-- ===== INICIO ===== -->
 <section id="s-home">
   <div class="saludo" id="saludo"></div>
+  <div class="ciclos" role="group" aria-label="Ciclo de la campaña">
+    <span class="et">Ciclo</span>
+    <button class="cbtn" data-c="invierno" aria-pressed="false">Invierno</button>
+    <button class="cbtn" data-c="primavera" aria-pressed="false">Primavera</button>
+    <button class="cbtn" data-c="verano" aria-pressed="true">Verano</button>
+  </div>
+
+  <div class="campo">
+    <div class="enc">
+      <h1 id="titular"></h1>
+      <div class="capas" id="capasHome">
+        <button data-capa="cultivo" class="on">Cultivo</button>
+        <button data-capa="variedad">Variedad</button>
+        <button data-capa="siembra">Siembra</button>
+        <button data-capa="riego">Riego</button>
+        <button data-capa="estado">Atención</button>
+      </div>
+    </div>
+    <div class="minfo" id="minfo"></div>
+    <div id="homeMapa"></div>
+  </div>
+
   <div class="franja" id="franja"></div>
-  <p class="hsec">En el campo</p>
-  <div class="home">
-    <button class="hcard" data-go="monitoreo">
-      <span class="hi">Monitoreo</span>
-      <span class="hd2">Fenología, humedad, malezas, plagas, enfermedades y stand</span>
-      <span class="hs" id="hsMon"></span>
-    </button>
-    <button class="hcard" data-go="siembra">
-      <span class="hi">Siembra</span>
-      <span class="hd2">Calidad de siembra y control a nivel semilla</span>
-      <span class="hs" id="hsSie"></span>
-    </button>
-    <button class="hcard" data-go="cosecha">
-      <span class="hi">Cosecha</span>
-      <span class="hd2">Control de pérdidas con aro o bandeja</span>
-      <span class="hs" id="hsCos"></span>
-    </button>
-    <button class="hcard" data-go="resumen">
-      <span class="hi">Resumen</span>
-      <span class="hd2">Estado de todos los lotes de la campaña</span>
-      <span class="hs" id="hsRes"></span>
-    </button>
-  </div>
-  <p class="hsec">Planificar y regar</p>
-  <div class="home home2">
-    <a class="hcard hlink" data-ext="protocolos" href="protocolos.html">
-      <span class="hico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h9l3 3v15H6z"/><path d="M9 9h6M9 13h6M9 17h4"/></svg></span>
-      <span class="hi">Protocolos <span class="harr">→</span></span>
-      <span class="hd2">Qué aplicar, cuándo y para qué en cada cultivo · resumen del mes · simulador de riego</span>
-      <span class="hs" id="hsPro"></span>
-    </a>
-    <a class="hcard hlink" data-ext="balance" href="https://pepeaguilar13.github.io/balance-hidrico-ft/">
-      <span class="hico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3c3.5 4.6 6 8 6 11a6 6 0 0 1-12 0c0-3 2.5-6.4 6-11z"/><path d="M9.5 15a2.6 2.6 0 0 0 2.5 2.5"/></svg></span>
-      <span class="hi">Balance hídrico <span class="harr">↗</span></span>
-      <span class="hd2">Agua en el perfil por lote, carga de riegos por equipo y simulaciones</span>
-      <span class="hs" id="hsBal"></span>
-    </a>
-  </div>
+  <dl class="cifras" id="cifras"></dl>
+  <div id="atencion"></div>
 </section>
 
 <nav class="tabs" id="subtabs" role="tablist" style="display:none">
@@ -3119,9 +3182,13 @@ function humLote(l){
   return v?Number(v.valor):null;
 }
 let capaMapa="estado";
+let cicloHome=null;   // ciclo que mira el inicio; null = la campaña entera
 mapa._vmap=null;
 // clasifica un lote en su referencia (etiqueta, color y si es barbecho)
 function refKey(l,P){
+  if(capaMapa==="siembra")
+    return sbDe(l) ? {k:"semb",t:"Sembrado",c:"#8FBF4A"}
+                   : {k:"nosemb",t:"Por sembrar",c:"#E3DFD1"};
   const barb=esBarbecho(l);
   const e=(sbDe(l)||barb) ? resumenLotes().find(r=>K(r.lote)===K(l)) : null;
 
@@ -3289,6 +3356,14 @@ function mapa(destino){
     if(x.includes("colza"))    return "#3E6B9E";     // azul
     if(x.includes("girasol"))  return "#5F9E3A";     // verde
     if(x.includes("cobertura")) return x.includes("centeno")?"#9AA678":"#6E8B6B"; // verde grisáceo
+    // verano: la paleta de arriba era de invierno y dejaba soja, maíz y
+    // algodón en el gris de "sin clasificar"
+    if(x.includes("soja"))     return x.includes("primavera") ? "#8FBF4A" : "#4F8F3A"; // verdes
+    if(x.includes("maiz")||x.includes("maíz"))
+                               return x.includes("secano") ? "#E0B64A" : "#D9A520";    // dorados
+    if(x.includes("algod"))    return x.includes("arrend") ? "#C9BDA8" : "#A89880";    // capullo
+    if(x.includes("sesamo")||x.includes("sésamo")) return "#B58A6B";
+    if(x.includes("poroto"))   return "#7A6A9E";
     return "#9C9385";
   }
   const CULC={};
@@ -3307,6 +3382,9 @@ function mapa(destino){
 
   // devuelve {fill, txt, activo} para el lote según la capa
   function pinta(l){
+    // el inicio puede mirar un ciclo a la vez; los demás lotes quedan de fondo
+    if(cicloHome && (sb[K(l)]?.ciclo||null)!==cicloHome)
+      return {fill:"#E3DFD1",op:.22,act:false,txt:`${l} · otro ciclo`};
     const e=sb[K(l)]?est[K(l)]:null;
 
     // Las capas NDVI van antes del corte por barbecho: el satélite mide
@@ -3366,6 +3444,13 @@ function mapa(destino){
       const v=e.variedad;
       return {fill:v?vmap[v]:"#E8E4D6",op:v?op:.4,
         txt:`${base}${v?"\nvariedad "+v:"\nsin variedad"}`,act:true};
+    }
+    // sembrado o por sembrar: lo que el inicio pregunta primero en verano
+    if(capaMapa==="siembra"){
+      const sm=sb[K(l)];
+      if(!sm) return {fill:"#E3DFD1",op:.55,act:!!geoDe(l),txt:`${l}\npor sembrar`};
+      return {fill:"#8FBF4A",op,act:true,
+        txt:`${l} · ${sm.cultivo||"–"}\nsembrado${sm.fecha_siembra?" "+fd(sm.fecha_siembra):""}`};
     }
     if(capaMapa==="riego"){
       const r=rg[K(l)]; const pct=r?.cumplimiento_pct;
@@ -6170,6 +6255,9 @@ function ir(v,sv){
 // Accesos a Protocolos y Balance hídrico: una línea de estado liviana.
 let _linksOk=false;
 async function pintarLinks(){
+  // el inicio nuevo no tiene las tarjetas de Protocolos y Balance; se deja
+  // la función por si vuelven a hacer falta, pero sin romper si no están
+  if(!el("hsPro")||!el("hsBal")) return;
   const mes=["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"][new Date().getMonth()];
   el("hsPro").innerHTML=`<span class="dot"></span>${mes}: qué aplicar este mes`;
   if(_linksOk) return;
@@ -6179,7 +6267,7 @@ async function pintarLinks(){
     el("hsBal").innerHTML=`<span class="dot"></span>último riego cargado ${d.getDate()}/${d.getMonth()+1}${r[0].autor?" · "+esc(r[0].autor):""}`;_linksOk=true;}
   else el("hsBal").textContent="abrir la app de riego";
 }
-function pintarHome(){
+function pintarCabecera(){
   pintarFranja();
   if(YO){
     const p=["monitoreo","siembra","cosecha"].filter(puedeCargar);
@@ -6188,20 +6276,7 @@ function pintarHome(){
       <button class="cambiar" id="btnCambiar">cambiar de persona</button>`;
     const c=el("btnCambiar"); if(c) c.onclick=()=>pedirQuien();
   }
-  document.querySelectorAll(".hcard[data-go]").forEach(b=>
-    b.classList.toggle("apagada",!puedeCargar(b.dataset.go)));
   pintarLinks();
-  const R=resumenLotes();
-  const crit=R.filter(r=>r._peor==="critico").length;
-  const sin=R.filter(r=>r.sinMonitoreo&&!r.ciclo).length, finH=R.filter(r=>r.ciclo).length;
-  const d7=new Date(Date.now()-7*864e5).toISOString().slice(0,10);
-  el("hsMon").innerHTML=`${R.filter(r=>r.fecha&&r.fecha>=d7).length} lotes en los últimos 7 días`;
-  el("hsSie").innerHTML=`${S.siembras.length} lotes sembrados`;
-  const cos=controlesCosecha();
-  el("hsCos").innerHTML=cos.length?`${cos.length} controles en la campaña`:"sin controles todavía";
-  el("hsRes").innerHTML=`${R.length} lotes · ${crit?`<b>${crit} en crítico</b>`:"nada en crítico"} · ${sin} sin recorrer${finH?` · ${finH} ciclo terminado`:""}`;
-  [["monitoreo","hsMon"],["siembra","hsSie"],["cosecha","hsCos"]].forEach(([v,id])=>{
-    if(!puedeCargar(v)) el(id).textContent="no habilitado";});
 }
 
 function pintarFranja(){
@@ -7233,6 +7308,227 @@ document.querySelectorAll(".hcard[data-go]").forEach(b=>b.onclick=()=>ir(b.datas
 /* ── Barra de abajo ─────────────────────────────────────────────────────
    Lo que se mira va en la barra; lo que se carga, detrás del +. Imágenes
    no es una vista del router sino una capa, así que se abre aparte. */
+
+// superficie del polígono, que es la que vale para lotes sin siembra cargada
+const haDe=l=>Number(geoDe(l)?.ha_gis)||0;
+
+/* ── Inicio ─────────────────────────────────────────────────────────────
+   El campo primero. El ciclo elegido manda sobre todo lo que sigue: el
+   mapa apaga los lotes de los otros ciclos, y las cifras y lo de mirar
+   esta semana se calculan sólo sobre ese recorte. */
+let cicloSel="verano";
+
+const CICLON={invierno:"Invierno",primavera:"Primavera",verano:"Verano"};
+
+function lotesCiclo(c){
+  const sb=idxSiembra();
+  return Object.values(sb).filter(s=>(s.ciclo||null)===c);
+}
+
+function pintarHome(){
+  try{ pintarCabecera(); }catch(e){}
+  if(!el("titular")) return;
+  const sb=idxSiembra();
+  document.querySelectorAll(".ciclos .cbtn").forEach(b=>{
+    const n=lotesCiclo(b.dataset.c).length;
+    b.setAttribute("aria-pressed", b.dataset.c===cicloSel ? "true" : "false");
+    const et=b.querySelector(".cn"); const txt=n?`<span class="cn">${n}</span>`:"";
+    if(et) et.remove();
+    if(n) b.insertAdjacentHTML("beforeend", txt);
+  });
+
+  const L=lotesCiclo(cicloSel);
+  const ha=L.reduce((a,s)=>a+(Number(s.ha)||0),0);
+  const sinSembrar=cicloSel==="verano" ? lotesSinSembrar() : {lotes:[],ha:0};
+
+  el("titular").innerHTML = cicloSel==="verano"
+    ? (sinSembrar.ha>0
+        ? `Quedan <i>${nf(sinSembrar.ha,0)} ha</i> por sembrar de verano.`
+        : `Verano sembrado: <i>${nf(ha,0)} ha</i> en pie.`)
+    : cicloSel==="primavera"
+      ? `Primavera: <i>${nf(ha,0)} ha</i> en ${L.length} lotes.`
+      : `Invierno: <i>${nf(ha,0)} ha</i> en ${L.length} lotes.`;
+
+  cifrasHome(L, ha, sinSembrar);
+  mapaHome();
+  atencionHome(L);
+}
+
+// lotes con geometría que todavía no tienen siembra cargada en la campaña
+function lotesSinSembrar(){
+  const sb=idxSiembra();
+  const out=Object.keys(GEO.p).filter(l=>!sb[K(l)] && !/^(iri|and)/i.test(l));
+  return {lotes:out, ha:out.reduce((a,l)=>a+(haDe(l)),0)};
+}
+
+function cifrasHome(L, ha, sinSembrar){
+  const rg=idxRiego();
+  const regados=L.filter(s=>rg[K(s.lote)]?.mm_aplicado>0);
+  const mm=regados.reduce((a,s)=>a+Number(rg[K(s.lote)].mm_aplicado||0),0);
+  const c=[["Superficie",nf(ha,0),"ha",`${L.length} lotes · ${CICLON[cicloSel].toLowerCase()}`]];
+  if(cicloSel==="verano" && sinSembrar.ha>0)
+    c.push(["Por sembrar",nf(sinSembrar.ha,0),"ha",`${sinSembrar.lotes.length} lotes sin cargar`]);
+  const B=barbechoVerde();
+  if(cicloSel==="verano" && B.lotes.length)
+    c.push(["Barbecho con verde",nf(B.ha,0),"ha",
+            `${B.lotes.length} ${B.lotes.length===1?"lote":"lotes"} antes de sembrar`]);
+  if(regados.length)
+    c.push(["Riego",nf(regados.length?mm/regados.length:0,0),"mm",
+            `promedio de ${regados.length} lotes regados`]);
+  el("cifras").innerHTML=c.map(([t,v,u,n])=>
+    `<div class="cifra"><dt>${esc(t)}</dt><dd>${v}<span>${esc(u)}</span></dd>
+     <div class="nota">${esc(n)}</div></div>`).join("");
+}
+
+// barbecho con verde: sin siembra cargada y con NDVI alto en la última pasada
+function barbechoVerde(){
+  const sb=idxSiembra(), ul=idxNdviUlt(), out=[];
+  Object.keys(GEO.p).forEach(l=>{
+    if(sb[K(l)] || /^(iri|and)/i.test(l)) return;
+    const v=ul[K(l)]?.ndvi_medio;
+    if(v!=null && Number(v)>=0.30) out.push({lote:l, ndvi:Number(v), ha:haDe(l)});
+  });
+  out.sort((a,b)=>b.ndvi-a.ndvi);
+  return {lotes:out, ha:out.reduce((a,r)=>a+r.ha,0)};
+}
+
+
+// Qué significa cada color. El nombre lo da refKey, la misma que arma el
+// cuadro de referencias del Resumen, así la leyenda no puede contradecirlo.
+function leyendaHome(caja){
+  const sb=idxSiembra(), prev=capaMapa;
+  capaMapa=capaHome;
+  const g={};
+  try{
+    caja.querySelectorAll("path[data-lote]").forEach(pa=>{
+      const l=pa.dataset.lote, c=pa.getAttribute("fill");
+      if((sb[K(l)]?.ciclo||null)!==cicloSel && capaHome!=="siembra") return;
+      const r=refKey(l,{fill:c}); if(!r||!r.t) return;
+      (g[r.t]=g[r.t]||{c:r.c||c, ha:0}).ha += Number(sb[K(l)]?.ha) || haDe(l);
+    });
+  } finally { capaMapa=prev; }
+  const vieja=caja.parentElement.querySelector(".leyenda");
+  if(vieja) vieja.remove();
+  const filas=Object.entries(g).sort((a,b)=>b[1].ha-a[1].ha).slice(0,9)
+    .map(([t,v])=>`<span><i style="background:${v.c}"></i>${esc(t)} · ${nf(v.ha,0)} ha</span>`).join("");
+  caja.insertAdjacentHTML("afterend", `<div class="leyenda">${filas}</div>`);
+}
+
+function mapaHome(){
+  const caja=el("homeMapa"); if(!caja) return;
+  const prev=capaMapa;
+  capaMapa=capaHome;
+  cicloHome=cicloSel;
+  caja.innerHTML="";
+  try{ mapa(caja); } finally { cicloHome=null; capaMapa=prev; }
+  leyendaHome(caja);
+  // el dato del lote se lee arriba del mapa, sin tapar nada
+  const info=el("minfo");
+  const vacio=`<span class="ph">Pasá por un lote para verlo. Tocalo para abrir su ficha.</span>`;
+  info.innerHTML=vacio;
+  const R={}; resumenLotes().forEach(r=>R[K(r.lote)]=r);
+  const sb=idxSiembra(), rg=idxRiego(), ul=idxNdviUlt();
+  caja.querySelectorAll("path[data-lote]").forEach(pa=>{
+    const l=pa.dataset.lote, s=sb[K(l)], r=R[K(l)];
+    const pinta=()=>{
+      if(!s){ info.innerHTML=`<b>${esc(l)}</b><span>sin siembra cargada</span>`; return; }
+      const mm=rg[K(l)]?.mm_aplicado, nd=ul[K(l)]?.ndvi_medio;
+      info.innerHTML=`<b>${esc(l)}</b>`
+        +`<span>${esc(s.cultivo||"–")}${s.variedad?" · "+esc(s.variedad):""}</span>`
+        +`<span>${nf(s.ha||0,0)} ha${s.sistema?" · "+esc(s.sistema):""}</span>`
+        +(s.fecha_siembra?`<span>sembrado ${fd(s.fecha_siembra)}</span>`:"")
+        +(mm?`<span>${nf(mm,0)} mm</span>`:"")
+        +(nd!=null?`<em>NDVI ${nf(nd,2)}</em>`:"");
+    };
+    pa.addEventListener("pointerenter",pinta);
+    pa.addEventListener("focus",pinta);
+    pa.addEventListener("pointerleave",()=>{info.innerHTML=vacio;});
+  });
+}
+
+function atencionHome(L){
+  const box=el("atencion"); if(!box) return;
+  if(cicloSel!=="verano"){ box.innerHTML=""; return; }
+  const tarjetas=[tarjetaPares(), tarjetaBarbecho(), tarjetaSinSembrar()].filter(Boolean);
+  box.innerHTML = tarjetas.length
+    ? `<h2>Para mirar esta semana</h2>
+       <p class="sub">Ordenado por lo que no puede esperar, no por sección.</p>
+       <div class="hoy">${tarjetas.join("")}</div>`
+    : "";
+}
+
+const tarj=(color,tit,chip,chipClase,filas,pie)=>`<article>
+  <div class="cab"><div class="fr" style="background:${color}"></div>
+    <b>${esc(tit)}</b><span class="chip ${chipClase||""}">${esc(chip)}</span></div>
+  <ul class="lista">${filas}</ul>
+  <div class="pie">${pie}</div></article>`;
+
+// lotes que vienen por debajo de su propio cultivo a la misma edad
+function tarjetaPares(){
+  const nd=idxNdvi(), sb=idxSiembra(), por={};
+  Object.values(nd).forEach(r=>{
+    if(r._barb || r.ndvi_medio==null || r.dds==null || r.dds<25) return;
+    const esp=ifsEspecie(r.cultivo||sb[K(r.lote)]?.cultivo); if(!esp) return;
+    const k=esp+"|"+Math.round(r.dds/15);
+    (por[k]=por[k]||[]).push(r);
+  });
+  const flojos=[];
+  Object.values(por).forEach(g=>{
+    if(g.length<4) return;
+    const m=g.reduce((a,r)=>a+Number(r.ndvi_medio),0)/g.length;
+    g.forEach(r=>{ const d=Number(r.ndvi_medio)-m;
+      if(d<=-0.10) flojos.push({...r, dif:d, prom:m}); });
+  });
+  if(!flojos.length) return "";
+  flojos.sort((a,b)=>a.dif-b.dif);
+  const top=flojos.slice(0,4);
+  const filas=top.map(r=>`<li><span class="lt">${esc(r.lote)}</span>
+    <span class="ds">${esc((r.cultivo||"").toLowerCase())}, ${r.dds} días</span>
+    <span class="vl">NDVI ${nf(r.ndvi_medio,2)}</span></li>`).join("");
+  const f=top[0]?.fecha;
+  return tarj("var(--roj)","Cultivos por debajo de sus pares",
+    `${flojos.length} ${flojos.length===1?"lote":"lotes"}`,"rojo",filas,
+    `Comparado contra el mismo cultivo a la misma edad.${f?` Última pasada con dato: ${fd(f)}.`:""}`);
+}
+
+function tarjetaBarbecho(){
+  const B=barbechoVerde();
+  if(!B.lotes.length) return "";
+  const top=B.lotes.slice(0,4);
+  const filas=top.map(r=>`<li><span class="lt">${esc(r.lote)}</span>
+    <span class="ds">verde en el barbecho</span>
+    <span class="vl">${nf(r.ha,0)} ha · ${nf(r.ndvi,2)}</span></li>`).join("");
+  return tarj("var(--amb)","Barbecho con verde antes de sembrar",
+    `${nf(B.ha,0)} ha`,"ambar",filas,
+    `Conviene resolverlos antes de que la maleza semille y entre la sembradora.
+     Vélos en el mapa con la capa Atención.`);
+}
+
+function tarjetaSinSembrar(){
+  const S_=lotesSinSembrar();
+  if(!S_.lotes.length) return "";
+  const porSec={};
+  S_.lotes.forEach(l=>{ const s=seccion(l)||"–"; porSec[s]=(porSec[s]||0)+(haDe(l)); });
+  const filas=Object.entries(porSec).sort((a,b)=>b[1]-a[1]).slice(0,4)
+    .map(([s,h])=>`<li><span class="lt">${esc(s)}</span>
+      <span class="ds">sección</span><span class="vl">${nf(h,0)} ha</span></li>`).join("");
+  return tarj("var(--cel)","Sin siembra cargada",
+    `${S_.lotes.length} lotes`,"",filas,
+    `Son lotes con planimetría que todavía no tienen siembra en la campaña:
+     o están por sembrar, o falta cargarlos.`);
+}
+
+let capaHome="cultivo";
+document.addEventListener("click", e=>{
+  const cb=e.target.closest(".ciclos .cbtn");
+  if(cb){ cicloSel=cb.dataset.c; pintarHome(); return; }
+  const lb=e.target.closest("#capasHome button");
+  if(lb){ capaHome=lb.dataset.capa;
+    document.querySelectorAll("#capasHome button").forEach(x=>
+      x.classList.toggle("on", x===lb));
+    mapaHome(); }
+});
+
 function dockMarcar(){
   document.querySelectorAll("#dock .dk[data-go]").forEach(b=>
     b.setAttribute("aria-current", b.dataset.go===vista ? "page" : "false"));
