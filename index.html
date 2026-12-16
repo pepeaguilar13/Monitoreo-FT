@@ -1567,7 +1567,7 @@ body.sin-dock{padding-bottom:0}
 const SUPABASE_URL = window.SUPA_URL || "https://bnaurkovjdnclxtzvdsf.supabase.co";
 const SUPABASE_ANON_KEY = window.SUPA_KEY || "";
 const CAMPANIA = "26/27";
-const BUILD = "v101 · 16-12 · preguntar";   // subí este número en cada cambio
+const BUILD = "v102 · 16-12 · fechas al revés";   // subí este número en cada cambio
 </script>
 
 <header><div class="hd">
@@ -4561,7 +4561,9 @@ function ifsPintar(){
 
 function ifsCampo(hayImg){
   const F=sdFechasUtiles();
-  const fechas=F.slice().reverse().map(f=>{
+  // La más reciente primero: es la que se mira siempre, y al revés había
+  // que recorrer toda la tira para llegar. Igual que la tira de Salud.
+  const fechas=F.map(f=>{
     const img=rasterTiles(f.fecha).length>0;
     return `<button class="ifs-fe${f.fecha===sdFecha?" on":""}${img?"":" sinimg"}"
       data-f="${esc(f.fecha)}"><b>${fd(f.fecha)}</b>${f.lotes}<i></i></button>`;}).join("");
