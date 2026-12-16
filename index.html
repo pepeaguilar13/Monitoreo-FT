@@ -1506,7 +1506,7 @@ body.sin-dock{padding-bottom:0}
 const SUPABASE_URL = window.SUPA_URL || "https://bnaurkovjdnclxtzvdsf.supabase.co";
 const SUPABASE_ANON_KEY = window.SUPA_KEY || "";
 const CAMPANIA = "26/27";
-const BUILD = "v98 · 16-12 · la hoja arrastra bien";   // subí este número en cada cambio
+const BUILD = "v99 · 16-12 · el satélite llena la pantalla";   // subí este número en cada cambio
 </script>
 
 <header><div class="hd">
@@ -3188,6 +3188,7 @@ function humLote(l){
   return v?Number(v.valor):null;
 }
 let capaMapa="estado";
+let mapaLlena=false;  // el mapa llena el visor en vez de dejar bandas
 let cicloHome=null;   // ciclo que mira el inicio; null = la campaña entera
 mapa._vmap=null;
 // clasifica un lote en su referencia (etiqueta, color y si es barbecho)
@@ -3343,6 +3344,18 @@ function mapa(destino){
     for(let i=0;i<r.length;i+=2){const x=r[i]*kLat,y=-r[i+1];
       if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;}}));
   const W=x1-x0,H=y1-y0,M=W*0.012;
+  // El visor del Explorador es más alto que el campo, así que con el viewBox
+  // justo sobraba negro arriba y abajo. Acá el viewBox se estira hasta la
+  // forma del visor: el campo se ve igual y la foto llega a los bordes.
+  let vx=-M, vy=-M, vw=W+2*M, vh=H+2*M;
+  if(mapaLlena){
+    const cr=box.getBoundingClientRect();
+    if(cr.width>2 && cr.height>2){
+      const arC=cr.width/cr.height, arV=vw/vh;
+      if(arC>arV){ const nw=vh*arC; vx-=(nw-vw)/2; vw=nw; }
+      else       { const nh=vw/arC; vy-=(nh-vh)/2; vh=nh; }
+    }
+  }
   S.gpsX0=x0; S.gpsY0=y0;   // el marcador de GPS necesita el mismo origen
 
 
@@ -3517,20 +3530,24 @@ function mapa(destino){
   // así entra estirado al rectángulo sin reproyectar nada.
   let capaSat="";
   if(conRaster && satFondo){
+    // El recorte de la foto es exactamente el viewBox, así no puede quedar
+    // corta ni sobrar borde.
     const lonDe=x=>GEO.o[0]+((x+x0)/kLat)/GEO.e;
     const latDe=y=>GEO.o[1]-(y+y0)/GEO.e;
-    const lo0=lonDe(0), lo1=lonDe(W), la1=latDe(0), la0=latDe(H);
-    const mx=(lo1-lo0)*0.04, my=(la1-la0)*0.45;
-    const bb=[lo0-mx,la0-my,lo1+mx,la1+my].map(v=>v.toFixed(5)).join(",");
-    const px=Math.round(1400*(lo1-lo0+2*mx)/((lo1-lo0+2*mx)+(la1-la0+2*my))*2);
+    const ex=mapaLlena?0.22:0, ey=mapaLlena?0.45:0;   // margen de sobra
+    const sx=vx-vw*ex, sy=vy-vh*ey, sw2=vw*(1+2*ex), sh2=vh*(1+2*ey);
+    const lo0=lonDe(sx), lo1=lonDe(sx+sw2), la1=latDe(sy), la0=latDe(sy+sh2);
+    const bb=[lo0,la0,lo1,la1].map(v=>v.toFixed(5)).join(",");
+    const anchoG=lo1-lo0, altoG=la1-la0, rel=anchoG/Math.max(altoG,1e-9);
+    let w = rel>=1 ? 1800 : Math.round(1800*rel);
+    let h = Math.round(w/rel);
+    if(h>2048){ h=2048; w=Math.round(h*rel); }
+    if(w>2048){ w=2048; h=Math.round(w/rel); }
     const u="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/"+
             "MapServer/export?bbox="+bb+"&bboxSR=4326&imageSR=4326"+
-            "&size="+px+","+Math.round(px*(la1-la0+2*my)/(lo1-lo0+2*mx))+
-            "&format=jpg&transparent=false&f=image";
-    const sw=((lo1-lo0+2*mx)*GEO.e*kLat).toFixed(0);
-    const sh=((la1-la0+2*my)*GEO.e).toFixed(0);
-    capaSat=`<image id="satFondo" href="${u}" x="${(-mx*GEO.e*kLat).toFixed(0)}"
-      y="${(-my*GEO.e).toFixed(0)}" width="${sw}" height="${sh}"
+            "&size="+w+","+h+"&format=jpg&transparent=false&f=image";
+    capaSat=`<image id="satFondo" href="${u}" x="${sx.toFixed(1)}" y="${sy.toFixed(1)}"
+      width="${sw2.toFixed(1)}" height="${sh2.toFixed(1)}"
       preserveAspectRatio="none" opacity=".9"/>`;
   }
 
@@ -3596,7 +3613,8 @@ function mapa(destino){
       <button data-z="-" title="Alejar" aria-label="Alejar">−</button>
       <button data-z="0" title="Ver todo" aria-label="Ver todo">⟲</button>
     </div>
-    <svg class="mapa" viewBox="${-M} ${-M} ${W+2*M} ${H+2*M}"
+    <svg class="mapa" viewBox="${vx.toFixed(1)} ${vy.toFixed(1)} ${vw.toFixed(1)} ${vh.toFixed(1)}"
+      data-bx="${(-M).toFixed(1)}" data-by="${(-M).toFixed(1)}" data-bw="${(W+2*M).toFixed(1)}" data-bh="${(H+2*M).toFixed(1)}"
       role="img" aria-label="Mapa de Finca Tolloche por ${capaMapa}">${capaSat}${capaImg}${paths}</svg></div>
     ${cuadroRef(cultList,haCult,barbList,haBarb)}`;
   box.querySelectorAll("svg.mapa").forEach(habilitarZoom);
@@ -4284,6 +4302,8 @@ function cerrarImagenes(){
 
 function ifsSheet(p){
   ifsPos=p;
+  clearTimeout(ifsSheet._t);
+  ifsSheet._t=setTimeout(ifsAjustarVisor,300);   // al asentarse la hoja
   const sh=el("ifsSheet"); if(!sh) return;
   sh.dataset.pos=p;
   // el mapa se queda con la franja que la hoja deja libre, así el campo se
@@ -4296,6 +4316,28 @@ function ifsSheet(p){
       lg.style.bottom=p==="peek"?"calc(var(--peek) + 14px)":"calc(54% + 14px)";
   }
 }
+
+// Al mover la hoja cambia el alto del visor. En vez de redibujar el mapa (y
+// pedir otra foto), se reencuadra el viewBox: la imagen satelital se pidió
+// con margen de sobra justamente para esto.
+function ifsAjustarVisor(){
+  const caja=el("ifsMap"); if(!caja) return;
+  const svg=caja.querySelector("svg.mapa"); if(!svg) return;
+  const bx=+svg.dataset.bx, by=+svg.dataset.by, bw=+svg.dataset.bw, bh=+svg.dataset.bh;
+  if(!bw||!bh) return;
+  // si el usuario acercó el mapa, el viewBox es suyo: no se toca
+  if(svg.dataset.vbAuto && svg.getAttribute("viewBox")!==svg.dataset.vbAuto) return;
+  const cr=caja.getBoundingClientRect();
+  if(cr.width<3||cr.height<3) return;
+  let vx=bx, vy=by, vw=bw, vh=bh;
+  const arC=cr.width/cr.height, arV=vw/vh;
+  if(arC>arV){ const nw=vh*arC; vx-=(nw-vw)/2; vw=nw; }
+  else       { const nh=vw/arC; vy-=(nh-vh)/2; vh=nh; }
+  const vb=`${vx.toFixed(1)} ${vy.toFixed(1)} ${vw.toFixed(1)} ${vh.toFixed(1)}`;
+  svg.setAttribute("viewBox",vb);
+  svg.dataset.vbAuto=vb;
+}
+
 function ifsArrastre(){
   const sh=el("ifsSheet"), ifs=el("ifs");
   const H  = ()=>sh.getBoundingClientRect().height;
@@ -4392,12 +4434,16 @@ function ifsPintar(){
   // se le saca lo que acá estorba, igual que hace Salud
   capaMapa = ifsPint==="rel" ? "ndvirel" : "ndvi";
   sdRaster = ifsPint==="img";
+  mapaLlena = true;   // acá el mapa ocupa la pantalla: la foto llega al borde
   const caja=el("ifsMap");
   if(caja){
     const scroll=caja.querySelector("svg.mapa")?.getAttribute("viewBox");
     caja.innerHTML="";
     mapa(caja);
     caja.querySelectorAll(".mapafull,.mapatabla,.mapanota").forEach(n=>n.remove());
+    mapaLlena=false;
+    const sv=caja.querySelector("svg.mapa");
+    if(sv) sv.dataset.vbAuto=sv.getAttribute("viewBox");
     caja.querySelector(".mapareferencias")?.remove();
     caja.querySelectorAll(".mapawrap ~ *").forEach(n=>n.remove());
     const svg=caja.querySelector("svg.mapa");
