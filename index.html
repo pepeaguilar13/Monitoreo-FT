@@ -1526,6 +1526,27 @@ body.sin-dock{padding-bottom:0}
 
 /* El desvanecido del borde avisa que la fila de fechas sigue. En el teléfono
    se descubre arrastrando; con mouse, no. */
+
+/* Teléfono o tablet de costado: el mapa ocupa todo y la hoja queda en una
+   franja mínima, que es para lo que se gira el aparato. */
+@media (orientation:landscape) and (max-height:620px){
+  .ifs{--peek:92px;--tabs:62px}
+  .ifs-sheet[data-pos="mid"]{transform:translateY(58%)}
+  .ifs-head h2{font-size:26px}
+  .ifs-sub{font-size:12px}
+  .ifs-leg{bottom:calc(var(--peek) + 14px);width:150px;padding:8px 10px}
+  .ifs-tabs{bottom:calc(8px + env(safe-area-inset-bottom));padding:4px}
+  .ifs-tabs button{padding:6px 10px;font-size:10.5px}
+  .ifs-tabs button svg{width:17px;height:17px}
+}
+
+/* Sólo el mapa: la hoja y las pestañas se van, el campo se queda con toda
+   la pantalla. Pensado para recorrer con el aparato de costado. */
+.ifs.solomapa .ifs-sheet{transform:translateY(102%)!important}
+.ifs.solomapa .ifs-tabs{transform:translate(-50%,160%);opacity:0;pointer-events:none}
+.ifs.solomapa .ifs-map{bottom:0}
+.ifs.solomapa .ifs-leg{bottom:16px}
+.ifs-ico[aria-pressed="true"]{background:#F4F2EA;color:#14210D;border-color:#F4F2EA}
 .ifs-fechas{display:flex;gap:7px;overflow-x:auto;margin:0 -20px;padding:2px 20px 8px;
   scrollbar-width:none;
   -webkit-mask-image:linear-gradient(to right,#000 calc(100% - 34px),transparent);
@@ -1571,7 +1592,7 @@ body.sin-dock{padding-bottom:0}
   text-align:center;transition:opacity .4s;pointer-events:none;line-height:1.4}
 
 /* en pantalla ancha la hoja pasa a columna, como el mapa de una compu */
-@media (min-width:900px){
+@media (min-width:900px) and (min-height:620px){
   .ifs-ch{height:clamp(250px,40vh,470px)}
   .ifs{--mapbot:0px}
   .ifs-sheet{top:0;bottom:0;left:0;right:auto;width:396px;height:100%;border-radius:0;
@@ -1605,7 +1626,7 @@ const CAMPANIA = "26/27";
 // nadie mira. Lo viejo se pide recién cuando se lo necesita.
 const INICIO_CAMP=(()=>{const a=2000+parseInt(String(CAMPANIA).slice(0,2),10);
   return isNaN(a)?"2026-04-01":`${a}-04-01`;})();
-const BUILD = "v110 · 16-12 · el asistente sigue el hilo";   // subí este número en cada cambio
+const BUILD = "v111 · 16-12 · de costado y a pantalla completa";   // subí este número en cada cambio
 </script>
 
 <header><div class="hd">
@@ -4481,6 +4502,7 @@ function abrirImagenes(){
       <div class="ifs-side">
         <button class="ifs-ico" id="ifsCapas" aria-label="Qué pinta el mapa">◳</button>
         <button class="ifs-ico" id="ifsFit" aria-label="Ver todo el campo">⤢</button>
+        <button class="ifs-ico" id="ifsSolo" aria-label="Sólo el mapa" aria-pressed="false">⛶</button>
       </div>
       <div class="ifs-leg" id="ifsLeg"></div>
       <div class="ifs-sheet" id="ifsSheet" data-pos="mid">
@@ -4498,6 +4520,12 @@ function abrirImagenes(){
     </div>`);
 
   el("ifsBack").onclick=cerrarImagenes;
+  el("ifsSolo").onclick=()=>{
+    const on=!el("ifs").classList.contains("solomapa");
+    el("ifs").classList.toggle("solomapa",on);
+    el("ifsSolo").setAttribute("aria-pressed",on?"true":"false");
+    setTimeout(ifsAjustarVisor,320);
+  };
   el("ifsFit").onclick=()=>{ el("ifs").querySelector('.mapzoom [data-z="0"]')?.click(); };
   el("ifsCapas").onclick=()=>{ ifsTab="campo"; ifsSheet("mid"); ifsPintar(); };
   el("ifsTabs").querySelectorAll("button").forEach(b=>b.onclick=()=>{
@@ -4555,6 +4583,22 @@ function ifsAjustarVisor(){
   svg.setAttribute("viewBox",vb);
   svg.dataset.vbAuto=vb;
 }
+
+// Al girar el aparato cambia la forma del visor. Se reencuadra, y si quedó
+// de costado y bajo —un teléfono horizontal— la hoja baja sola: girar la
+// pantalla es justamente para ver el campo entero.
+let ifsGiroT=null;
+function ifsGiro(){
+  if(!ifsAbierto) return;
+  clearTimeout(ifsGiroT);
+  ifsGiroT=setTimeout(()=>{
+    const bajo = innerWidth>innerHeight && innerHeight<=620;
+    if(bajo && ifsPos!=="peek") ifsSheet("peek");
+    else ifsAjustarVisor();
+  },260);
+}
+addEventListener("orientationchange", ifsGiro);
+addEventListener("resize", ifsGiro);
 
 function ifsArrastre(){
   const sh=el("ifsSheet"), ifs=el("ifs");
@@ -5087,6 +5131,9 @@ async function refrescarRecorrida(){
 function habilitarZoom(svg){
   if(!svg||svg.dataset.zoom) return;
   svg.dataset.zoom="1";
+  // El mapa se maneja solo: sin esto, el pinch se lo lleva el zoom del
+  // navegador y la página queda agrandada sin forma cómoda de volver.
+  svg.style.touchAction="none";
   const vb0=svg.getAttribute("viewBox").split(" ").map(Number);
   let vb=[...vb0], arr=null, pinza=null;
 
@@ -5142,6 +5189,7 @@ function habilitarZoom(svg){
       escalar(pinza.d/d,pinza.cx,pinza.cy);
       pinza.d=d;
     }else if(e.touches.length===1&&arr){
+      e.preventDefault();   // si no, el navegador scrollea en vez de mover el mapa
       const r=svg.getBoundingClientRect();
       vb[0]=arr.vx-(e.touches[0].clientX-arr.x)/r.width*vb[2];
       vb[1]=arr.vy-(e.touches[0].clientY-arr.y)/r.height*vb[3]; aplicar();
