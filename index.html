@@ -1605,7 +1605,7 @@ const CAMPANIA = "26/27";
 // nadie mira. Lo viejo se pide recién cuando se lo necesita.
 const INICIO_CAMP=(()=>{const a=2000+parseInt(String(CAMPANIA).slice(0,2),10);
   return isNaN(a)?"2026-04-01":`${a}-04-01`;})();
-const BUILD = "v107 · 16-12 · riego por ciclo";   // subí este número en cada cambio
+const BUILD = "v108 · 16-12 · por campaña y cultivo";   // subí este número en cada cambio
 </script>
 
 <header><div class="hd">
@@ -7975,7 +7975,10 @@ function pregLeer(txt){
     : tiene("variedad","material") ? "variedad"
     : null;
   const grafico=tiene("grafic","gráfic","curva","evolucion","evolución","tendencia");
-  return {qué, lote, sec, cul, vari, sis, grafico, txt};
+  // "en la 25/26": la campaña cambia de dónde sale la respuesta
+  const mc=/\b(\d{2})\s*\/\s*(\d{2})\b/.exec(t);
+  const camp=mc?`${mc[1]}/${mc[2]}`:null;
+  return {qué, lote, sec, cul, vari, sis, grafico, camp, txt};
 }
 
 // Un lote puede tener varios cultivos en la misma campaña: Q33 tuvo poroto
@@ -8226,6 +8229,49 @@ async function pregRinde(q){
     fuente:`Histórico de cosecha de Finca Tolloche, ponderado por hectárea cosechada.`};
 }
 
+// Una campaña anterior: de esas sólo hay siembra, cosecha y rinde en
+// hist_lote. Riego y recorridas arrancan con la campaña actual, así que
+// cuando no están se dice, no se estima.
+const hiFilas={};
+async function pregHistorico(q){
+  const c=q.camp;
+  if(!hiFilas[c]){
+    hiFilas[c]=await soft(`hist_lote?select=lote,cultivo,variedad,seccion,riego,ha,`+
+      `fecha_siembra,fecha_cosecha,ha_cosechadas,rinde_kg_ha&campania=eq.${encodeURIComponent(c)}&order=lote`);
+  }
+  let R=hiFilas[c]||[];
+  if(!R.length) return {det:`No tengo la campaña ${esc(c)} en el histórico de cosecha.`};
+  if(q.lote) R=R.filter(r=>K(r.lote)===K(q.lote));
+  if(q.sec)  R=R.filter(r=>sinTilde(r.seccion||seccion(r.lote))===sinTilde(q.sec));
+  if(q.cul)  R=R.filter(r=>sinTilde(r.cultivo||"").includes(sinTilde(ifsEspecie(q.cul)||q.cul)));
+  if(q.vari) R=R.filter(r=>sinTilde(r.variedad||"")===sinTilde(q.vari));
+  if(!R.length) return {det:`En ${esc(c)} no encontré ${esc(pregDonde(q))}.`};
+
+  const falta = q.qué==="riego" ? "riego"
+    : q.qué==="feno" ? "recorridas"
+    : q.qué==="ndvi" ? "imágenes" : null;
+
+  if(R.length===1){
+    const r=R[0];
+    return {big: r.rinde_kg_ha?nf(r.rinde_kg_ha,0):"–",
+      uni: r.rinde_kg_ha?`kg/ha · ${esc(c)}`:`sin rinde cargado · ${esc(c)}`,
+      det:`${esc(r.lote)} · ${esc(r.cultivo||"–")}${r.variedad?" · "+esc(r.variedad):""}`
+        + ` · ${nf(r.ha||0,0)} ha${r.riego?" · "+esc(r.riego):""}`
+        + (r.fecha_siembra?`<br>sembrado ${fd(r.fecha_siembra)}`:"")
+        + (r.fecha_cosecha?` · cosechado ${fd(r.fecha_cosecha)}`:""),
+      fuente:`Histórico de cosecha.${falta?` De ${esc(c)} no hay ${falta} cargado: eso arranca con la campaña actual.`:""}`};
+  }
+  const hc=R.reduce((a,r)=>a+(Number(r.ha_cosechadas)||0),0);
+  const kg=R.reduce((a,r)=>a+((Number(r.ha_cosechadas)||0)*(Number(r.rinde_kg_ha)||0)),0);
+  return {big: hc?nf(kg/hc,0):"–", uni:`kg/ha · ${esc(c)}`,
+    det:`${R.length} lotes · ${nf(R.reduce((a,r)=>a+(Number(r.ha)||0),0),0)} ha`,
+    cols:["Lote","Cultivo","Rinde"],
+    filas:[...R].sort((a,b)=>(Number(b.rinde_kg_ha)||0)-(Number(a.rinde_kg_ha)||0)).slice(0,10)
+      .map(r=>({c:[r.lote, r.cultivo||"–", r.rinde_kg_ha?nf(r.rinde_kg_ha,0):"–"]})),
+    fuente:`Histórico de cosecha, rinde ponderado por hectárea cosechada.${
+      falta?` De ${esc(c)} no hay ${falta} cargado.`:""}`};
+}
+
 // ---- el panel ----
 let pregAbierto=false, pregN=0;
 
@@ -8343,7 +8389,9 @@ async function pregMandar(txt){
   }
   let r=null;
   try{
-    if(q.qué==="riego")         r=pregRiego(q);
+    // si nombró otra campaña, la respuesta sale del histórico
+    if(q.camp && q.camp!==CAMPANIA) r=await pregHistorico(q);
+    else if(q.qué==="riego")    r=pregRiego(q);
     else if(q.qué==="feno")     r=pregFeno(q);
     else if(q.qué==="ndvi")     r=pregNdvi(q);
     else if(q.qué==="siembra")  r=pregSiembra(q);
