@@ -1189,6 +1189,138 @@ canvas{max-width:100%;display:block}
 }
 .chartbox canvas{position:absolute;inset:0;width:100%!important;height:100%!important}
 details summary{cursor:pointer;font-size:12px;color:var(--ink2);padding:4px 0}
+/* ── Imágenes a pantalla completa ─────────────────────────────────────────
+   El mapa manda y lo demás vive en una hoja que sube y baja, como el mapa
+   de un teléfono. Es la misma idea del modo recorrida: una capa propia por
+   encima de la app, no una vista más del router.                          */
+.ifs{position:fixed;inset:0;z-index:9999;background:#0A0F09;overflow:hidden;
+  --peek:248px;--tabs:74px;--mapbot:46%}
+.ifs-map{position:absolute;top:0;left:0;right:0;bottom:var(--mapbot);
+  transition:bottom .28s cubic-bezier(.32,.72,0,1);background:#0A0F09}
+.ifs-map .mapawrap{height:100%;margin:0;display:flex;align-items:center;justify-content:center}
+/* .mapa trae max-height:520px, que acá dejaba el campo chico y pegado arriba
+   cuando la hoja baja. Mismo criterio que el modo recorrida: el viewBox manda
+   y el campo entra entero, centrado, sin deformarse. */
+.ifs-map svg.mapa{width:auto;height:auto;max-width:100%;max-height:100%;
+  display:block;background:transparent;border-radius:0}
+.ifs-map .mapzoom{top:auto;bottom:12px;right:12px}
+.ifs-carga{position:absolute;inset:0;display:grid;place-items:center;color:#8E9A82;font-size:13px}
+
+.ifs-ico{width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.15);
+  background:rgba(22,30,20,.66);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+  color:#EDF1E6;display:grid;place-items:center;cursor:pointer;padding:0;font-size:19px;
+  font-family:inherit;line-height:1}
+.ifs-ico:active{background:rgba(40,52,36,.85)}
+.ifs-back{position:absolute;top:14px;left:14px;z-index:4}
+.ifs-side{position:absolute;top:14px;right:14px;z-index:4;display:flex;flex-direction:column;gap:8px}
+
+.ifs-leg{position:absolute;left:14px;z-index:3;bottom:calc(54% + 14px);
+  background:rgba(22,30,20,.66);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+  border:1px solid rgba(255,255,255,.13);border-radius:14px;padding:9px 11px;
+  font-size:11px;color:#D7DECB;width:168px;pointer-events:none;transition:bottom .28s,opacity .2s}
+.ifs-leg b{display:block;font-weight:500;margin-bottom:5px;color:#EDF1E6;
+  font-size:10px;letter-spacing:.04em;text-transform:uppercase;opacity:.82}
+/* La escala va en barra, no en lista: en el teléfono el mapa es chico y
+   siete renglones le comían un tercio */
+.ifs-leg .barra{display:flex;height:9px;border-radius:5px;overflow:hidden}
+.ifs-leg .barra i{flex:1}
+.ifs-leg .topes{display:flex;justify-content:space-between;margin-top:4px;
+  font-size:10px;color:#A9B49B;font-variant-numeric:tabular-nums}
+
+.ifs-sheet{position:absolute;left:0;right:0;bottom:0;z-index:5;height:calc(100% - 64px);
+  background:rgba(26,34,23,.82);backdrop-filter:blur(26px) saturate(1.3);
+  -webkit-backdrop-filter:blur(26px) saturate(1.3);
+  border-top:1px solid rgba(255,255,255,.14);border-radius:26px 26px 0 0;
+  box-shadow:0 -16px 50px rgba(0,0,0,.45);display:flex;flex-direction:column;
+  transform:translateY(46%);transition:transform .28s cubic-bezier(.32,.72,0,1)}
+.ifs-sheet[data-pos="peek"]{transform:translateY(calc(100% - var(--peek)))}
+.ifs-sheet[data-pos="full"]{transform:translateY(0)}
+.ifs-grab{padding:9px 0 3px;display:grid;place-items:center;cursor:grab;touch-action:none;flex:none}
+.ifs-grab i{width:38px;height:5px;border-radius:3px;background:rgba(255,255,255,.3);display:block}
+.ifs-head{display:flex;align-items:baseline;gap:10px;padding:2px 20px 0;flex:none}
+.ifs-head h2{margin:0;font-size:25px;font-weight:600;letter-spacing:-.01em;color:#F2F5EC;flex:1}
+.ifs-sub{margin:3px 20px 10px;font-size:12.5px;color:#A9B49C;flex:none;line-height:1.45}
+.ifs-body{flex:1;overflow-y:auto;overscroll-behavior:contain;
+  padding:0 20px calc(var(--tabs) + 18px);-webkit-overflow-scrolling:touch}
+.ifs-sheet[data-pos="peek"] .ifs-body{overflow:hidden}
+
+.ifs-card{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.08);
+  border-radius:16px;margin-bottom:12px;overflow:hidden}
+.ifs-row{display:flex;align-items:center;gap:12px;padding:12px 14px;
+  border-bottom:1px solid rgba(255,255,255,.07)}
+.ifs-row:last-child{border-bottom:none}
+.ifs-row .tx{flex:1;min-width:0}
+.ifs-row b{display:block;font-size:13.5px;font-weight:500;color:#EDF1E6;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ifs-row small{display:block;font-size:11px;color:#9FAA92;margin-top:1px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ifs-row .vv{font-family:ui-monospace,SFMono-Regular,monospace;font-size:13px;color:#EDF1E6;
+  font-variant-numeric:tabular-nums;text-align:right;flex:none}
+.ifs-row .vv small{color:#9FAA92;font-size:10px}
+.ifs-dot{width:26px;height:26px;border-radius:8px;flex:none;border:1px solid rgba(0,0,0,.35)}
+.ifs-row.tap{cursor:pointer}
+.ifs-row.tap:active{background:rgba(255,255,255,.07)}
+.ifs-ti{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#8E9A82;
+  margin:16px 2px 7px;font-weight:600}
+.ifs-ti:first-child{margin-top:2px}
+.ifs-nota{color:#8E9A82;font-size:11.5px;line-height:1.55;margin:8px 2px 0}
+
+.ifs-fechas{display:flex;gap:7px;overflow-x:auto;margin:0 -20px;padding:2px 20px 8px;
+  scrollbar-width:none}
+.ifs-fechas::-webkit-scrollbar{display:none}
+.ifs-fe{flex:none;border:1px solid rgba(255,255,255,.13);background:rgba(255,255,255,.06);
+  border-radius:13px;padding:7px 11px;color:#C6CFB8;font-size:11px;cursor:pointer;
+  text-align:center;line-height:1.35;font-family:ui-monospace,SFMono-Regular,monospace}
+.ifs-fe b{display:block;font-size:13px;color:#EDF1E6;font-weight:600}
+.ifs-fe.on{background:#8FBF4A;border-color:#8FBF4A;color:#14210D}
+.ifs-fe.on b{color:#0E1A08}
+.ifs-fe i{display:block;width:5px;height:5px;border-radius:50%;margin:3px auto 0;background:#8FBF4A}
+.ifs-fe.sinimg i{background:#6B7461}
+.ifs-fe.on i{background:#14210D}
+
+.ifs-seg{display:flex;gap:4px;background:rgba(255,255,255,.07);border-radius:12px;
+  padding:3px;margin-bottom:12px}
+.ifs-seg button{flex:1;border:none;background:transparent;color:#B9C3AB;font-size:12px;
+  padding:7px 4px;border-radius:9px;cursor:pointer;font-family:inherit;white-space:nowrap;
+  min-width:0;overflow:hidden;text-overflow:ellipsis}
+.ifs-seg button.on{background:rgba(255,255,255,.16);color:#F2F5EC;font-weight:600}
+.ifs-seg button:disabled{opacity:.35;cursor:default}
+
+.ifs-tabs{position:absolute;left:12px;right:12px;bottom:12px;z-index:6;display:flex;
+  background:rgba(26,34,23,.85);backdrop-filter:blur(26px);-webkit-backdrop-filter:blur(26px);
+  border:1px solid rgba(255,255,255,.14);border-radius:22px;padding:6px;gap:4px;
+  box-shadow:0 8px 30px rgba(0,0,0,.42)}
+.ifs-tabs button{flex:1;border:none;background:transparent;color:#9FAA92;cursor:pointer;
+  border-radius:17px;padding:7px 2px 6px;display:grid;justify-items:center;gap:2px;
+  font-family:inherit;font-size:10.5px;min-width:0}
+.ifs-tabs button svg{width:22px;height:22px}
+.ifs-tabs button.on{background:rgba(255,255,255,.15);color:#F2F5EC}
+.ifs-tabs button span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+
+.ifs-barra{position:relative;height:16px;flex:1}
+.ifs-barra u{position:absolute;top:0;bottom:0;left:50%;width:1px;background:rgba(255,255,255,.2)}
+.ifs-barra i{position:absolute;top:2px;height:12px;border-radius:3px}
+.ifs-ch{position:relative;height:200px;margin:2px 0 8px}
+.ifs-vacio{color:#8E9A82;font-size:12.5px;padding:18px 2px;line-height:1.55}
+.ifs-aviso{position:absolute;left:50%;transform:translateX(-50%);top:70px;z-index:8;
+  background:rgba(26,34,23,.93);backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.15);
+  border-radius:13px;padding:9px 14px;color:#E8ECE0;font-size:12px;max-width:min(88%,420px);
+  text-align:center;transition:opacity .4s;pointer-events:none;line-height:1.4}
+
+/* en pantalla ancha la hoja pasa a columna, como el mapa de una compu */
+@media (min-width:900px){
+  .ifs{--mapbot:0px}
+  .ifs-sheet{top:0;bottom:0;left:0;right:auto;width:396px;height:100%;border-radius:0;
+    border-top:none;border-right:1px solid rgba(255,255,255,.13);
+    transform:none!important;transition:none}
+  .ifs-grab{display:none}
+  .ifs-head{padding-top:18px}
+  .ifs-map{left:396px;bottom:0}
+  .ifs-tabs{left:12px;right:auto;width:372px}
+  .ifs-back{left:408px}
+  .ifs-leg{left:408px;bottom:16px!important}
+  .ifs-body{padding-bottom:104px}
+}
 </style>
 </head>
 <body>
@@ -1201,7 +1333,7 @@ details summary{cursor:pointer;font-size:12px;color:var(--ink2);padding:4px 0}
 const SUPABASE_URL = window.SUPA_URL || "https://bnaurkovjdnclxtzvdsf.supabase.co";
 const SUPABASE_ANON_KEY = window.SUPA_KEY || "";
 const CAMPANIA = "26/27";
-const BUILD = "v91 · 15-12 · riego y ciclos por cultivo";   // subí este número en cada cambio
+const BUILD = "v93 · 16-12 · explorador de imágenes";   // subí este número en cada cambio
 </script>
 
 <header><div class="hd">
@@ -1461,7 +1593,9 @@ const BUILD = "v91 · 15-12 · riego y ciclos por cultivo";   // subí este núm
         <button data-m="rel" class="on">Comparar</button>
         <button data-m="abs">Escala absoluta</button>
         <button id="sdImg" class="sdimg">Ver imagen</button>
+        <button id="sdSat" class="sdimg" hidden>Fondo satelital</button>
         <button id="sdRec" class="sdrec">Modo recorrida</button>
+        <button id="sdFull" class="sdrec">Explorador</button>
       </div>
     </div>
     <div class="sdfechas" id="sdFechas" role="tablist" aria-label="Fechas de imagen"></div>
@@ -1827,7 +1961,7 @@ async function cargar(){
     soft("ndvi_alertas?select=*"),
     soft("ndvi_barbecho?select=*"),
     soft("ndvi_cohorte?select=*&order=cultivo,dds_bin"),
-    softAll("ndvi_dds?select=lote,fecha,ndvi_medio,ndvi_sd,dds,cultivo,ha_gis&order=fecha")
+    softAll("ndvi_dds?select=lote,fecha,ndvi_medio,ndvi_sd,dds,cultivo,variedad,ha_gis&order=fecha")
   ]);
   // Aplicaciones y presupuesto. Igual que NDVI: con soft(), para que la app
   // abra aunque el pipeline de Finnegans no haya corrido.
@@ -3195,6 +3329,30 @@ function mapa(destino){
       class="mp${P.act?" act":""}"><title>${esc(P.txt)}</title></path>`;
   }).join("");
 
+  // Satélite de fondo. Va sólo con la imagen puesta: ahí el campo queda
+  // recortado a los lotes y afuera no hay nada, que era todo fondo vacío.
+  // Con las capas de color encima estorbaría, y en el campo son datos de más.
+  // Se pide a Esri en EPSG:4326, igual de lineal en lon y lat que este mapa,
+  // así entra estirado al rectángulo sin reproyectar nada.
+  let capaSat="";
+  if(conRaster && satFondo){
+    const lonDe=x=>GEO.o[0]+((x+x0)/kLat)/GEO.e;
+    const latDe=y=>GEO.o[1]-(y+y0)/GEO.e;
+    const lo0=lonDe(0), lo1=lonDe(W), la1=latDe(0), la0=latDe(H);
+    const mx=(lo1-lo0)*0.04, my=(la1-la0)*0.45;
+    const bb=[lo0-mx,la0-my,lo1+mx,la1+my].map(v=>v.toFixed(5)).join(",");
+    const px=Math.round(1400*(lo1-lo0+2*mx)/((lo1-lo0+2*mx)+(la1-la0+2*my))*2);
+    const u="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/"+
+            "MapServer/export?bbox="+bb+"&bboxSR=4326&imageSR=4326"+
+            "&size="+px+","+Math.round(px*(la1-la0+2*my)/(lo1-lo0+2*mx))+
+            "&format=jpg&transparent=false&f=image";
+    const sw=((lo1-lo0+2*mx)*GEO.e*kLat).toFixed(0);
+    const sh=((la1-la0+2*my)*GEO.e).toFixed(0);
+    capaSat=`<image id="satFondo" href="${u}" x="${(-mx*GEO.e*kLat).toFixed(0)}"
+      y="${(-my*GEO.e).toFixed(0)}" width="${sw}" height="${sh}"
+      preserveAspectRatio="none" opacity=".9"/>`;
+  }
+
   // Raster NDVI recortado a los lotes. El clipPath reusa los mismos "d"
   // que los polígonos, así la imagen no se derrama al campo vecino.
   let capaImg="";
@@ -3258,7 +3416,7 @@ function mapa(destino){
       <button data-z="0" title="Ver todo" aria-label="Ver todo">⟲</button>
     </div>
     <svg class="mapa" viewBox="${-M} ${-M} ${W+2*M} ${H+2*M}"
-      role="img" aria-label="Mapa de Finca Tolloche por ${capaMapa}">${capaImg}${paths}</svg></div>
+      role="img" aria-label="Mapa de Finca Tolloche por ${capaMapa}">${capaSat}${capaImg}${paths}</svg></div>
     ${cuadroRef(cultList,haCult,barbList,haBarb)}`;
   box.querySelectorAll("svg.mapa").forEach(habilitarZoom);
   if(S.gps) pintarGps();
@@ -3499,6 +3657,9 @@ function stand(){
    La tira de fechas dice cuál sirve, para no leer un mapa hecho de nubes.
    ==================================================================== */
 let sdModo="rel", sdFecha=null, sdRaster=false, sdContraste=true, sdLoteSel=null;
+// el fondo satelital pesa ~400 KB: la elección se recuerda para no volver a
+// bajarlo en cada visita desde el campo
+let satFondo = localStorage.getItem("satFondo") !== "0";
 
 // Los PNG salen del Edge Function en grilla 2x2 sobre el bbox de la finca:
 // 3.849 x 2.654 px a 10 m superan el máximo de 2.500 px por request.
@@ -3567,7 +3728,16 @@ function salud(){
   bImg.classList.toggle("on",sdRaster);
   bImg.textContent=sdRaster?"Ver por lote":"Ver imagen";
   bImg.onclick=()=>{sdRaster=!sdRaster; salud();};
+  // el fondo satelital sólo aparece con la imagen puesta, que es cuando los
+  // lotes quedan recortados y alrededor no hay nada
+  const bSat=el("sdSat");
+  bSat.hidden=!(hayImg&&sdRaster);
+  bSat.classList.toggle("on",satFondo);
+  bSat.title=satFondo?"Sacar la imagen aérea del fondo":"Ver el campo sobre imagen aérea";
+  bSat.onclick=()=>{satFondo=!satFondo;
+    localStorage.setItem("satFondo",satFondo?"1":"0"); salud();};
   el("sdRec").onclick=abrirRecorrida;
+  el("sdFull").onclick=abrirImagenes;
 
   // --- datos de la fecha elegida ---
   const serie=S.ndviSerie.filter(r=>r.fecha===sdFecha);
@@ -3847,6 +4017,434 @@ function rampa(n){
    que sepas hacia dónde ir.
    ============================================================ */
 let recAbierto=false, recLote=null, recD=null, recWake=null;
+
+/* ── Imágenes a pantalla completa ─────────────────────────────────────────
+   Otra forma de mirar lo mismo que Salud: el mapa ocupa todo y los números
+   viven en una hoja que sube y baja. Reusa mapa() entero, así el raster, el
+   satélite, los colores y el zoom son exactamente los de siempre y no hay
+   dos dibujados que mantener.                                             */
+let ifsAbierto=false, ifsTab="campo", ifsPos="mid", ifsPint="img";
+let ifsOrden="ndvi", ifsSel=null, ifsGrupo="cultivo", ifsEje="fecha";
+let ifsHistV=null, ifsHistC=null, ifsPrev=null, ifsAvisoT=null;
+
+const ifsQuincena=f=>{
+  if(!f) return null;
+  const d=new Date(f+"T00:00:00Z");
+  const m=["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
+  return (d.getUTCDate()<=15?"1ª":"2ª")+" de "+m[d.getUTCMonth()];
+};
+const ifsVentana=f=>{
+  if(!f) return null;
+  const d=new Date(f+"T00:00:00Z");
+  return String(d.getUTCMonth()+1).padStart(2,"0")+(d.getUTCDate()<=15?"a":"b");
+};
+const ifsVentNom=v=>(v.slice(2)==="a"?"1ª":"2ª")+" de "+
+  ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"][+v.slice(0,2)-1];
+// fecha de siembra deducida: la serie trae los días desde siembra, no la fecha
+const ifsFs=r=>r.dds==null?null:
+  new Date(new Date(r.fecha+"T00:00:00Z")-r.dds*864e5).toISOString().slice(0,10);
+
+function abrirImagenes(){
+  if(ifsAbierto) return;
+  if(!S.ndviSerie.length){ alert("Todavía no hay imágenes de satélite cargadas."); return; }
+  ifsAbierto=true;
+  ifsPrev={capa:capaMapa, raster:sdRaster, fecha:sdFecha};
+  const F=sdFechasUtiles();
+  // abre en la última pasada que tenga imagen: es la que muestra el NDVI
+  // real adentro del lote, que es a lo que se viene a esta pantalla
+  const conImg=F.find(f=>rasterTiles(f.fecha).length);
+  sdFecha=(conImg||F[0])?.fecha||sdFecha;
+  ifsPint=conImg?"img":"ndvi";
+
+  document.body.insertAdjacentHTML("beforeend",`
+    <div class="ifs" id="ifs" role="dialog" aria-label="Imágenes de satélite">
+      <div class="ifs-map" id="ifsMap"><div class="ifs-carga">Dibujando el campo…</div></div>
+      <button class="ifs-ico ifs-back" id="ifsBack" aria-label="Salir">‹</button>
+      <div class="ifs-side">
+        <button class="ifs-ico" id="ifsCapas" aria-label="Qué pinta el mapa">◳</button>
+        <button class="ifs-ico" id="ifsFit" aria-label="Ver todo el campo">⤢</button>
+      </div>
+      <div class="ifs-leg" id="ifsLeg"></div>
+      <div class="ifs-sheet" id="ifsSheet" data-pos="mid">
+        <div class="ifs-grab" id="ifsGrab"><i></i></div>
+        <div class="ifs-head"><h2 id="ifsTit"></h2></div>
+        <p class="ifs-sub" id="ifsSub"></p>
+        <div class="ifs-body" id="ifsBody"></div>
+      </div>
+      <nav class="ifs-tabs" id="ifsTabs">
+        <button data-t="campo" class="on"><svg viewBox="0 0 24 24"><path d="M3 7l6-3 6 3 6-3v13l-6 3-6-3-6 3V7zM9 4v13M15 7v13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>Campo</span></button>
+        <button data-t="lotes"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg><span>Lotes</span></button>
+        <button data-t="comparar"><svg viewBox="0 0 24 24"><path d="M4 18l5-7 4 4 7-9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Comparar</span></button>
+        <button data-t="anos"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v5l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Años</span></button>
+      </nav>
+    </div>`);
+
+  el("ifsBack").onclick=cerrarImagenes;
+  el("ifsFit").onclick=()=>{ el("ifs").querySelector('.mapzoom [data-z="0"]')?.click(); };
+  el("ifsCapas").onclick=()=>{ ifsTab="campo"; ifsSheet("mid"); ifsPintar(); };
+  el("ifsTabs").querySelectorAll("button").forEach(b=>b.onclick=()=>{
+    ifsTab=b.dataset.t; if(ifsPos==="peek") ifsSheet("mid"); ifsPintar();});
+  ifsArrastre();
+  document.addEventListener("keydown",ifsEsc);
+  ifsSheet("mid");
+  ifsPintar();
+}
+function ifsEsc(e){ if(e.key==="Escape") cerrarImagenes(); }
+function cerrarImagenes(){
+  if(!ifsAbierto) return;
+  ifsAbierto=false;
+  document.removeEventListener("keydown",ifsEsc);
+  el("ifs")?.remove();
+  // Salud y Resumen comparten estos globales: hay que devolverlos como estaban
+  if(ifsPrev){ capaMapa=ifsPrev.capa; sdRaster=ifsPrev.raster; sdFecha=ifsPrev.fecha; ifsPrev=null; }
+}
+
+function ifsSheet(p){
+  ifsPos=p;
+  const sh=el("ifsSheet"); if(!sh) return;
+  sh.dataset.pos=p;
+  // el mapa se queda con la franja que la hoja deja libre, así el campo se
+  // agranda al bajarla en vez de quedar tapado
+  el("ifs").style.setProperty("--mapbot", p==="peek"?"var(--peek)":"46%");
+  const lg=el("ifsLeg");
+  if(lg){
+    lg.style.opacity=p==="full"?"0":"1";
+    if(!matchMedia("(min-width:900px)").matches)
+      lg.style.bottom=p==="peek"?"calc(var(--peek) + 14px)":"calc(54% + 14px)";
+  }
+}
+function ifsArrastre(){
+  const sh=el("ifsSheet"), gr=el("ifsGrab");
+  let d=null;
+  gr.onpointerdown=ev=>{ d={y:ev.clientY,h:sh.getBoundingClientRect().height,
+    base:{peek:sh.getBoundingClientRect().height-118,mid:sh.getBoundingClientRect().height*0.46,full:0}[ifsPos]};
+    sh.style.transition="none"; gr.setPointerCapture(ev.pointerId);};
+  gr.onpointermove=ev=>{ if(!d) return;
+    sh.style.transform=`translateY(${Math.max(0,d.base+(ev.clientY-d.y))}px)`;};
+  const fin=()=>{ if(!d) return;
+    const y=parseFloat((sh.style.transform.match(/translateY\(([-\d.]+)px\)/)||[0,0])[1])||0;
+    const r=y/d.h; sh.style.transform=""; sh.style.transition="";
+    ifsSheet(r<0.23?"full":r<0.62?"mid":"peek"); d=null;};
+  gr.onpointerup=fin; gr.onpointercancel=fin;
+  gr.onclick=()=>{const o=["peek","mid","full"]; ifsSheet(o[(o.indexOf(ifsPos)+1)%3]);};
+}
+function ifsAviso(txt){
+  const c=el("ifs"); if(!c) return;
+  let n=el("ifsAviso");
+  if(!n){ n=document.createElement("div"); n.id="ifsAviso"; n.className="ifs-aviso"; c.appendChild(n); }
+  n.textContent=txt; n.style.opacity="1";
+  clearTimeout(ifsAvisoT); ifsAvisoT=setTimeout(()=>{n.style.opacity="0";},5000);
+}
+
+// ---- mapa y cabecera ----
+function ifsPintar(){
+  if(!ifsAbierto) return;
+  const hayImg=rasterTiles(sdFecha).length>0;
+  if(ifsPint==="img" && !hayImg) ifsPint="ndvi";
+
+  // mapa() dibuja en un contenedor con su propio marcado; se arma aparte y
+  // se le saca lo que acá estorba, igual que hace Salud
+  capaMapa = ifsPint==="rel" ? "ndvirel" : "ndvi";
+  sdRaster = ifsPint==="img";
+  const caja=el("ifsMap");
+  if(caja){
+    const scroll=caja.querySelector("svg.mapa")?.getAttribute("viewBox");
+    caja.innerHTML="";
+    mapa(caja);
+    caja.querySelectorAll(".mapafull,.mapatabla,.mapanota").forEach(n=>n.remove());
+    caja.querySelector(".mapareferencias")?.remove();
+    caja.querySelectorAll(".mapawrap ~ *").forEach(n=>n.remove());
+    const svg=caja.querySelector("svg.mapa");
+    if(svg && scroll) svg.setAttribute("viewBox",scroll);   // no perder el zoom
+    if(svg) svg.addEventListener("click",ev=>{
+      const p=ev.target.closest("path[data-lote]");
+      ifsSel = p ? p.dataset.lote : null;
+      if(ifsSel){ ifsTab="lotes"; }
+      ifsPintar();
+    });
+    const falla=caja.querySelector("#satFondo");
+    if(falla) falla.addEventListener("error",()=>{
+      satFondo=false; localStorage.setItem("satFondo","0");
+      ifsAviso("No pude traer el satélite de fondo."); ifsPintar();},{once:true});
+    caja.querySelectorAll("g[clip-path] image").forEach(i=>i.addEventListener("error",()=>{
+      if(ifsPint!=="img") return;
+      ifsPint="ndvi"; ifsAviso("No pude traer la imagen; los lotes van con su promedio.");
+      ifsPintar();},{once:true}));
+  }
+  if(ifsSel){
+    const p=el("ifs")?.querySelector(`path[data-lote="${CSS.escape(ifsSel)}"]`);
+    if(p){ p.setAttribute("stroke","#fff"); p.setAttribute("stroke-width","3"); }
+  }
+
+  const serie=S.ndviSerie.filter(r=>r.fecha===sdFecha);
+  const conCul=serie.filter(r=>r.cultivo);
+  const medio=conCul.length?conCul.reduce((a,r)=>a+Number(r.ndvi_medio),0)/conCul.length:0;
+  el("ifsTit").textContent=fd(sdFecha);
+  el("ifsSub").textContent=
+    `${serie.length} de ${Object.keys(GEO.p).length} lotes con dato · `+
+    `${nf(conCul.reduce((a,r)=>a+Number(r.ha_gis||0),0),0)} ha con cultivo · `+
+    `NDVI medio ${nf(medio,2)}`;
+
+  const esc_=(ifsPint==="rel"?LEGREL:LEGNDVI).slice(0,7);
+  const topes=ifsPint==="rel"?["peor","mejor"]:["0,10","0,90"];
+  el("ifsLeg").innerHTML=
+    `<b>${ifsPint==="rel"?"Contra sus pares":ifsPint==="img"?"NDVI del satélite":"NDVI por lote"}</b>`+
+    `<div class="barra">${esc_.map(([c])=>`<i style="background:${c}"></i>`).join("")}</div>`+
+    `<div class="topes"><span>${topes[0]}</span><span>${topes[1]}</span></div>`;
+
+  el("ifsTabs").querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.t===ifsTab));
+  const body=el("ifsBody");
+  if(ifsTab==="campo")    body.innerHTML=ifsCampo(hayImg);
+  if(ifsTab==="lotes")    body.innerHTML=ifsLotes(serie);
+  if(ifsTab==="comparar"){body.innerHTML=ifsComparar(); ifsCurvas();}
+  if(ifsTab==="anos")     ifsAnos();
+  ifsEnganchar();
+}
+
+function ifsCampo(hayImg){
+  const F=sdFechasUtiles();
+  const fechas=F.slice().reverse().map(f=>{
+    const img=rasterTiles(f.fecha).length>0;
+    return `<button class="ifs-fe${f.fecha===sdFecha?" on":""}${img?"":" sinimg"}"
+      data-f="${esc(f.fecha)}"><b>${fd(f.fecha)}</b>${f.lotes}<i></i></button>`;}).join("");
+
+  const sat=`<div class="ifs-row tap" data-capa="sat">
+      <span class="ifs-dot" style="background:linear-gradient(135deg,#6B7B5A,#3A4733)"></span>
+      <span class="tx"><b>Satélite de fondo</b><small>Imagen aérea alrededor del campo</small></span>
+      <span class="vv">${satFondo?"✓":""}</span></div>`;
+
+  return `
+  <div class="ifs-fechas">${fechas}</div>
+  <p class="ifs-nota" style="margin:-2px 2px 12px">El punto verde marca las pasadas
+    que tienen imagen para pintar adentro del lote. Abajo del chip, cuántos lotes vio.</p>
+
+  <div class="ifs-ti">Qué pinta el mapa</div>
+  <div class="ifs-card">
+    <div class="ifs-row tap" data-p="img" ${hayImg?"":'style="opacity:.4"'}>
+      <span class="ifs-dot" style="background:linear-gradient(135deg,#E4D64A,#9BB544,#2E6A32)"></span>
+      <span class="tx"><b>Imagen del satélite</b><small>${hayImg
+        ? "Píxeles de 10 m recortados al lote: los manchones de adentro"
+        : "Esta pasada no tiene imagen generada"}</small></span>
+      <span class="vv">${ifsPint==="img"?"✓":""}</span></div>
+    <div class="ifs-row tap" data-p="ndvi">
+      <span class="ifs-dot" style="background:linear-gradient(135deg,#D19B22,#5F8F3A)"></span>
+      <span class="tx"><b>NDVI por lote</b><small>Un color por lote, con su promedio</small></span>
+      <span class="vv">${ifsPint==="ndvi"?"✓":""}</span></div>
+    <div class="ifs-row tap" data-p="rel">
+      <span class="ifs-dot" style="background:linear-gradient(135deg,#B0402B,#EDEAE0,#5F8F3A)"></span>
+      <span class="tx"><b>Contra sus pares</b><small>Cada lote contra su cultivo a la misma edad</small></span>
+      <span class="vv">${ifsPint==="rel"?"✓":""}</span></div>
+  </div>
+
+  <div class="ifs-ti">Capas</div>
+  <div class="ifs-card">${sat}</div>
+
+  <div class="ifs-ti">El campo en esta pasada</div>
+  ${ifsResumenCultivo()}`;
+}
+
+function ifsResumenCultivo(){
+  const porCul={};
+  S.ndviSerie.filter(r=>r.fecha===sdFecha&&r.cultivo).forEach(r=>{
+    const o=porCul[r.cultivo]=porCul[r.cultivo]||{n:0,ha:0,v:0};
+    o.n++; o.ha+=Number(r.ha_gis||0); o.v+=Number(r.ndvi_medio);});
+  const filas=Object.entries(porCul).sort((a,b)=>b[1].ha-a[1].ha).map(([c,o])=>{
+    const m=o.v/o.n;
+    return `<div class="ifs-row">
+      <span class="ifs-dot" style="background:${colorNdvi(m)}"></span>
+      <span class="tx"><b>${esc(c)}</b><small>${o.n} lotes · ${nf(o.ha,0)} ha</small></span>
+      <span class="vv">${nf(m,2)}<small>NDVI</small></span></div>`;}).join("");
+  return `<div class="ifs-card">${filas||'<div class="ifs-vacio">Sin cultivo con dato en esta pasada.</div>'}</div>`;
+}
+
+function ifsLotes(serie){
+  const al={}; S.ndviAl.forEach(a=>al[K(a.lote)]=a);
+  const filas=serie.map(r=>({r, a:al[K(r.lote)]}));
+  const ord={
+    ndvi:(x,y)=>Number(x.r.ndvi_medio)-Number(y.r.ndvi_medio),
+    desvio:(x,y)=>(Number(x.a?.desvio_iqr)||99)-(Number(y.a?.desvio_iqr)||99),
+    sd:(x,y)=>Number(y.r.ndvi_sd||0)-Number(x.r.ndvi_sd||0),
+    nom:(x,y)=>String(x.r.lote).localeCompare(String(y.r.lote))}[ifsOrden];
+  filas.sort(ord);
+  const uno=f=>`<div class="ifs-row tap" data-l="${esc(f.r.lote)}">
+    <span class="ifs-dot" style="background:${colorNdvi(Number(f.r.ndvi_medio))}"></span>
+    <span class="tx"><b>${esc(f.r.lote)}</b><small>${esc(f.r.cultivo||"sin siembra")}${
+      f.r.dds!=null?` · ${f.r.dds} d`:""}${f.a?.desvio_iqr!=null
+      ?` · ${Number(f.a.desvio_iqr)>0?"+":""}${nf(f.a.desvio_iqr,1)} RIC`:""}</small></span>
+    <span class="vv">${nf(f.r.ndvi_medio,2)}<small>±${nf(f.r.ndvi_sd,2)}</small></span></div>`;
+  const sel=ifsSel?filas.find(f=>K(f.r.lote)===K(ifsSel)):null;
+  return `
+  <div class="ifs-seg" data-seg="orden">
+    <button data-o="ndvi" class="${ifsOrden==="ndvi"?"on":""}">Más flojos</button>
+    <button data-o="desvio" class="${ifsOrden==="desvio"?"on":""}">Peor que sus pares</button>
+    <button data-o="sd" class="${ifsOrden==="sd"?"on":""}">Más desparejos</button>
+    <button data-o="nom" class="${ifsOrden==="nom"?"on":""}">A–Z</button>
+  </div>
+  ${sel?`<div class="ifs-ti">Lote elegido</div><div class="ifs-card">${uno(sel)}</div>`:""}
+  <div class="ifs-ti">${filas.length} lotes con dato</div>
+  <div class="ifs-card">${filas.map(uno).join("")||'<div class="ifs-vacio">Sin datos.</div>'}</div>`;
+}
+
+function ifsComparar(){
+  return `
+  <div class="ifs-ti">Agrupar por</div>
+  <div class="ifs-seg" data-seg="grupo">
+    ${[["cultivo","Cultivo"],["variedad","Variedad"],["siembra","Siembra"],["seccion","Sección"]]
+      .map(([v,t])=>`<button data-g="${v}" class="${ifsGrupo===v?"on":""}">${t}</button>`).join("")}
+  </div>
+  <div class="ifs-seg" data-seg="eje">
+    <button data-e="fecha" class="${ifsEje==="fecha"?"on":""}">Por fecha</button>
+    <button data-e="dds" class="${ifsEje==="dds"?"on":""}">Por días desde siembra</button>
+  </div>
+  <div class="ifs-ch"><canvas id="ifsCh"></canvas></div>
+  <p class="ifs-nota">${ifsEje==="dds"
+    ? "Cada línea es el promedio del grupo según los días desde la siembra, así se comparan lotes sembrados en fechas distintas."
+    : "Cada línea es el promedio del grupo en cada pasada, a lo largo de la campaña."}${ifsGrupo==="variedad"?" Se dibujan las ocho variedades con más datos; conviene mirarlas de a un cultivo, porque entre cultivos el NDVI no es comparable.":""}</p>`;
+}
+
+function ifsCurvas(){
+  const al={}; S.ndviAl.forEach(a=>al[K(a.lote)]=a);
+  const G={};
+  S.ndviSerie.forEach(r=>{
+    const g = ifsGrupo==="cultivo"  ? r.cultivo
+            : ifsGrupo==="variedad" ? r.variedad
+            : ifsGrupo==="seccion"  ? al[K(r.lote)]?.seccion
+            : ifsQuincena(ifsFs(r));
+    if(!g) return;
+    let x = ifsEje==="dds" ? r.dds : r.fecha;
+    if(x==null) return;
+    if(ifsEje==="dds"){ if(x<0||x>200) return; x=Math.round(x/5)*5; }
+    ((G[g]=G[g]||{})[x]=G[g][x]||[]).push(Number(r.ndvi_medio));
+  });
+  const tops=Object.entries(G).map(([g,o])=>({g,o,
+      n:Object.values(o).reduce((a,b)=>a+b.length,0)}))
+    .sort((a,b)=>b.n-a.n).slice(0,8);
+  const PAL=["#7ED957","#F2C94C","#6FB0CE","#C77BB5","#E8705A","#B49BE0","#9FD98C","#D19B22"];
+  // Un gráfico en blanco no dice nada: si para este corte no hay con qué
+  // dibujar (falta el dato de sección, variedad sin cargar), se avisa.
+  if(!tops.length){
+    const c=el("ifsCh"); if(c&&c.parentElement)
+      c.parentElement.innerHTML=`<div class="ifs-vacio">No hay datos cargados para `+
+        `agrupar por ${ifsGrupo==="seccion"?"sección":ifsGrupo==="variedad"?"variedad":ifsGrupo}.</div>`;
+    return;
+  }
+  chart("ifsCh",{type:"line",
+    data:{datasets:tops.map((t,i)=>({
+      label:t.g,
+      data:Object.entries(t.o).filter(([,v])=>v.length>=2)
+        .map(([x,v])=>({x:ifsEje==="dds"?Number(x):x, y:v.reduce((a,b)=>a+b,0)/v.length}))
+        .sort((a,b)=>ifsEje==="dds"?a.x-b.x:String(a.x).localeCompare(String(b.x))),
+      borderColor:PAL[i%PAL.length], backgroundColor:"transparent",
+      borderWidth:2, pointRadius:0, tension:.3}))},
+    options:{maintainAspectRatio:false,
+      scales:{
+        x: ifsEje==="dds"
+          ? {type:"linear",title:{display:true,text:"días desde siembra",color:"#8E9A82"},
+             ticks:{color:"#8E9A82"},grid:{color:"rgba(255,255,255,.08)"}}
+          : {type:"category",ticks:{color:"#8E9A82",maxTicksLimit:6},
+             grid:{color:"rgba(255,255,255,.08)"}},
+        y:{ticks:{color:"#8E9A82"},grid:{color:"rgba(255,255,255,.08)"},
+           title:{display:true,text:"NDVI",color:"#8E9A82"}}},
+      plugins:{legend:{labels:{color:"#D7DECB",boxWidth:11,font:{size:10}}}}}});
+}
+
+async function ifsAnos(){
+  const body=el("ifsBody");
+  if(!ifsHistV){
+    body.innerHTML=`<div class="ifs-vacio">Buscando el histórico…</div>`;
+    [ifsHistV,ifsHistC]=await Promise.all([
+      soft("v_hist_ventana?select=*"), soft("v_hist_campania?select=*&order=cultivo,campania")]);
+    ifsHistV=ifsHistV||[]; ifsHistC=ifsHistC||[];
+    if(!ifsAbierto||ifsTab!=="anos") return;
+  }
+  if(!ifsHistV.length){
+    body.innerHTML=`<div class="ifs-vacio">Todavía no hay histórico de cosecha cargado.</div>`;
+    return;
+  }
+  // el cultivo que manda: el de más hectáreas en pie en esta pasada
+  const ha={};
+  S.ndviSerie.filter(r=>r.fecha===sdFecha&&r.cultivo).forEach(r=>{
+    const e=ifsEspecie(r.cultivo); if(e) ha[e]=(ha[e]||0)+Number(r.ha_gis||0);});
+  const cults=[...new Set(ifsHistV.map(h=>h.cultivo))]
+    .sort((a,b)=>(ha[b]||0)-(ha[a]||0)||a.localeCompare(b));
+  if(!ifsAnosCult||!cults.includes(ifsAnosCult)) ifsAnosCult=cults[0];
+
+  // lo sembrado este año por ventana, para marcar en qué ventana estamos
+  const act={};
+  S.ndviSerie.filter(r=>r.fecha===sdFecha&&r.cultivo).forEach(r=>{
+    if(ifsEspecie(r.cultivo)!==ifsAnosCult) return;
+    const v=ifsVentana(ifsFs(r)); if(!v) return;
+    const o=act[v]=act[v]||{ha:0,n:0}; o.ha+=Number(r.ha_gis||0); o.n++;});
+
+  const vs=ifsHistV.filter(h=>h.cultivo===ifsAnosCult)
+    .sort((a,b)=>((+a.ventana.slice(0,2)+8)%12)-((+b.ventana.slice(0,2)+8)%12));
+  const lim=Math.max(...vs.map(h=>Math.abs(h.desvio)),1);
+  const filas=vs.map(h=>{
+    const a=act[h.ventana], w=Math.abs(h.desvio)/lim*46;
+    const col=h.desvio>=0?"#8FBF4A":"#D96A4C";
+    return `<div class="ifs-row"${a?' style="background:rgba(143,191,74,.09)"':""}>
+      <span class="tx" style="max-width:104px"><b>${ifsVentNom(h.ventana)}</b>
+        <small>${a?nf(a.ha,0)+" ha este año":h.campanias+(h.campanias===1?" campaña":" campañas")}</small></span>
+      <span class="ifs-barra"><u></u>
+        <i style="${h.desvio>=0?`left:50%;width:${w}%`:`right:50%;width:${w}%`};background:${col}"></i></span>
+      <span class="vv" style="color:${col}">${h.desvio>0?"+":""}${nf(h.desvio,0)}</span></div>`;}).join("");
+
+  const serie=ifsHistC.filter(h=>h.cultivo===ifsAnosCult&&h.rinde);
+  const mx=Math.max(...serie.map(h=>h.rinde),1);
+  const barras=serie.map((h,i)=>`<div style="flex:1;min-height:2px;border-radius:2px 2px 0 0;
+    height:${Math.round(h.rinde/mx*100)}%;background:${i===serie.length-1?"#E0A638":"#8FBF4A"}"
+    title="${esc(h.campania)}: ${nf(h.rinde,0)} kg/ha"></div>`).join("");
+
+  body.innerHTML=`
+    <div class="ifs-seg" data-seg="anoscult">
+      ${cults.map(c=>`<button data-c="${esc(c)}" class="${c===ifsAnosCult?"on":""}">${esc(c)}</button>`).join("")}
+    </div>
+    <div class="ifs-ti">Qué rindió cada ventana de siembra</div>
+    <div class="ifs-card">${filas}</div>
+    <p class="ifs-nota">Cada barra es cuánto se apartó esa ventana del promedio de su
+      propia campaña, en kg/ha, así un año bueno o malo no la mueve. Resaltadas, las
+      ventanas sembradas este año.</p>
+    <div class="ifs-ti">Rinde por campaña</div>
+    <div style="display:flex;gap:3px;align-items:flex-end;height:54px;margin:2px 0 4px">${barras}</div>
+    <div style="display:flex;gap:3px;font-size:9.5px;color:#8E9A82;font-family:ui-monospace,monospace">
+      ${serie.map(h=>`<span style="flex:1;text-align:center">${esc(String(h.campania).slice(0,2))}</span>`).join("")}</div>
+    <p class="ifs-nota">El NDVI de la base arranca en mayo de 2026, así que todavía no
+      hay curva de años anteriores para superponer. Esta comparación es contra el rinde.</p>`;
+  ifsEnganchar();
+}
+let ifsAnosCult=null;
+
+// la app nombra el cultivo como Finnegans ("Soja de primera"); el histórico, por especie
+function ifsEspecie(c){
+  const t=(c||"").toLowerCase();
+  if(t.includes("soja")) return "Soja";
+  if(t.includes("maiz")||t.includes("maíz")) return "Maiz";
+  if(t.includes("trigo")) return "Trigo";
+  if(t.includes("garbanzo")) return "Garbanzo";
+  if(t.includes("algod")) return "Algodón";
+  return null;
+}
+function colorNdvi(v){
+  const E=[[0.2,"#A5382F"],[0.3,"#C05A28"],[0.4,"#D69B2C"],[0.5,"#E4D64A"],
+           [0.65,"#9BB544"],[0.8,"#5F8F3A"],[9,"#2E6A32"]];
+  return (E.find(x=>v<x[0])||E[E.length-1])[1];
+}
+
+function ifsEnganchar(){
+  const b=el("ifsBody"); if(!b) return;
+  b.querySelectorAll(".ifs-fe").forEach(x=>x.onclick=()=>{sdFecha=x.dataset.f; ifsSel=null; ifsPintar();});
+  b.querySelectorAll("[data-p]").forEach(x=>x.onclick=()=>{
+    if(x.dataset.p==="img"&&!rasterTiles(sdFecha).length) return;
+    ifsPint=x.dataset.p; ifsPintar();});
+  b.querySelectorAll('[data-capa="sat"]').forEach(x=>x.onclick=()=>{
+    satFondo=!satFondo; localStorage.setItem("satFondo",satFondo?"1":"0"); ifsPintar();});
+  b.querySelectorAll('[data-seg="orden"] button').forEach(x=>x.onclick=()=>{ifsOrden=x.dataset.o; ifsPintar();});
+  b.querySelectorAll("[data-l]").forEach(x=>x.onclick=()=>{
+    ifsSel = K(ifsSel)===K(x.dataset.l) ? null : x.dataset.l; ifsPintar();});
+  b.querySelectorAll('[data-seg="grupo"] button').forEach(x=>x.onclick=()=>{ifsGrupo=x.dataset.g; ifsPintar();});
+  b.querySelectorAll('[data-seg="eje"] button').forEach(x=>x.onclick=()=>{ifsEje=x.dataset.e; ifsPintar();});
+  b.querySelectorAll('[data-seg="anoscult"] button').forEach(x=>x.onclick=()=>{ifsAnosCult=x.dataset.c; ifsAnos();});
+}
 
 async function abrirRecorrida(){
   if(recAbierto) return;
