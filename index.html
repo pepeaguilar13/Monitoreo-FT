@@ -181,6 +181,7 @@ a.hcard{text-decoration:none;color:inherit}
 .hcard[data-go=siembra]{--ac:var(--g600)}
 .hcard[data-go=cosecha]{--ac:#B58A2E}
 .hcard[data-go=resumen]{--ac:var(--g800)}
+#hcImg{--ac:#5C8FA8}
 .hcard.apagada::before{opacity:.3}
 .hcard .hi{font-family:'Instrument Serif',serif;font-size:27px;line-height:1.05;letter-spacing:-.01em}
 .hcard .hd2{font-size:12.5px;color:var(--ink2);line-height:1.4}
@@ -1338,7 +1339,7 @@ details summary{cursor:pointer;font-size:12px;color:var(--ink2);padding:4px 0}
 const SUPABASE_URL = window.SUPA_URL || "https://bnaurkovjdnclxtzvdsf.supabase.co";
 const SUPABASE_ANON_KEY = window.SUPA_KEY || "";
 const CAMPANIA = "26/27";
-const BUILD = "v94 · 16-12 · explorador de imágenes";   // subí este número en cada cambio
+const BUILD = "v95 · 16-12 · imágenes desde el inicio";   // subí este número en cada cambio
 </script>
 
 <header><div class="hd">
@@ -1423,6 +1424,15 @@ const BUILD = "v94 · 16-12 · explorador de imágenes";   // subí este número
       <span class="hi">Resumen</span>
       <span class="hd2">Estado de todos los lotes de la campaña</span>
       <span class="hs" id="hsRes"></span>
+    </button>
+  </div>
+  <p class="hsec">Mirar desde arriba</p>
+  <div class="home home2">
+    <button class="hcard hlink" id="hcImg">
+      <span class="hico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7l6-3 6 3 6-3v13l-6 3-6-3-6 3z"/><path d="M9 4v13M15 7v13"/></svg></span>
+      <span class="hi">Imágenes <span class="harr">→</span></span>
+      <span class="hd2">El campo entero por satélite · NDVI de cada pasada · comparar cultivos, variedades y fechas de siembra · cómo viene contra años anteriores</span>
+      <span class="hs" id="hsImg"></span>
     </button>
   </div>
   <p class="hsec">Planificar y regar</p>
@@ -6110,6 +6120,13 @@ function pintarHome(){
   const cos=controlesCosecha();
   el("hsCos").innerHTML=cos.length?`${cos.length} controles en la campaña`:"sin controles todavía";
   el("hsRes").innerHTML=`${R.length} lotes · ${crit?`<b>${crit} en crítico</b>`:"nada en crítico"} · ${sin} sin recorrer${finH?` · ${finH} ciclo terminado`:""}`;
+  // qué hay para mirar, sin tener que entrar
+  try{
+    const F=(S.ndviSerie&&S.ndviSerie.length)?sdFechasUtiles():[];
+    el("hsImg").innerHTML = F.length
+      ? `última pasada ${fd(F[0].fecha)} · ${F[0].lotes} lotes · ${F.length} fechas`
+      : "sin imágenes cargadas";
+  }catch(e){ el("hsImg").textContent=""; }
   [["monitoreo","hsMon"],["siembra","hsSie"],["cosecha","hsCos"]].forEach(([v,id])=>{
     if(!puedeCargar(v)) el(id).textContent="no habilitado";});
 }
@@ -7139,6 +7156,7 @@ function cReiniciar(){
 
 /* =========================== eventos =========================== */
 document.querySelectorAll(".hcard[data-go]").forEach(b=>b.onclick=()=>ir(b.dataset.go));
+el("hcImg").onclick=abrirImagenes;
 el("btnQuien").onclick=()=>pedirQuien();
 el("quienVolver").onclick=()=>pedirQuien();
 el("quienAtras").onclick=()=>{
