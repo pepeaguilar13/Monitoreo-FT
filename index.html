@@ -1461,6 +1461,7 @@ const BUILD = "v91 · 15-12 · riego y ciclos por cultivo";   // subí este núm
         <button data-m="rel" class="on">Comparar</button>
         <button data-m="abs">Escala absoluta</button>
         <button id="sdImg" class="sdimg">Ver imagen</button>
+        <button id="sdSat" class="sdimg" hidden>Fondo satelital</button>
         <button id="sdRec" class="sdrec">Modo recorrida</button>
       </div>
     </div>
@@ -3195,6 +3196,30 @@ function mapa(destino){
       class="mp${P.act?" act":""}"><title>${esc(P.txt)}</title></path>`;
   }).join("");
 
+  // Satélite de fondo. Va sólo con la imagen puesta: ahí el campo queda
+  // recortado a los lotes y afuera no hay nada, que era todo fondo vacío.
+  // Con las capas de color encima estorbaría, y en el campo son datos de más.
+  // Se pide a Esri en EPSG:4326, igual de lineal en lon y lat que este mapa,
+  // así entra estirado al rectángulo sin reproyectar nada.
+  let capaSat="";
+  if(conRaster && satFondo){
+    const lonDe=x=>GEO.o[0]+((x+x0)/kLat)/GEO.e;
+    const latDe=y=>GEO.o[1]-(y+y0)/GEO.e;
+    const lo0=lonDe(0), lo1=lonDe(W), la1=latDe(0), la0=latDe(H);
+    const mx=(lo1-lo0)*0.04, my=(la1-la0)*0.45;
+    const bb=[lo0-mx,la0-my,lo1+mx,la1+my].map(v=>v.toFixed(5)).join(",");
+    const px=Math.round(1400*(lo1-lo0+2*mx)/((lo1-lo0+2*mx)+(la1-la0+2*my))*2);
+    const u="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/"+
+            "MapServer/export?bbox="+bb+"&bboxSR=4326&imageSR=4326"+
+            "&size="+px+","+Math.round(px*(la1-la0+2*my)/(lo1-lo0+2*mx))+
+            "&format=jpg&transparent=false&f=image";
+    const sw=((lo1-lo0+2*mx)*GEO.e*kLat).toFixed(0);
+    const sh=((la1-la0+2*my)*GEO.e).toFixed(0);
+    capaSat=`<image id="satFondo" href="${u}" x="${(-mx*GEO.e*kLat).toFixed(0)}"
+      y="${(-my*GEO.e).toFixed(0)}" width="${sw}" height="${sh}"
+      preserveAspectRatio="none" opacity=".9"/>`;
+  }
+
   // Raster NDVI recortado a los lotes. El clipPath reusa los mismos "d"
   // que los polígonos, así la imagen no se derrama al campo vecino.
   let capaImg="";
@@ -3258,7 +3283,7 @@ function mapa(destino){
       <button data-z="0" title="Ver todo" aria-label="Ver todo">⟲</button>
     </div>
     <svg class="mapa" viewBox="${-M} ${-M} ${W+2*M} ${H+2*M}"
-      role="img" aria-label="Mapa de Finca Tolloche por ${capaMapa}">${capaImg}${paths}</svg></div>
+      role="img" aria-label="Mapa de Finca Tolloche por ${capaMapa}">${capaSat}${capaImg}${paths}</svg></div>
     ${cuadroRef(cultList,haCult,barbList,haBarb)}`;
   box.querySelectorAll("svg.mapa").forEach(habilitarZoom);
   if(S.gps) pintarGps();
@@ -3499,6 +3524,9 @@ function stand(){
    La tira de fechas dice cuál sirve, para no leer un mapa hecho de nubes.
    ==================================================================== */
 let sdModo="rel", sdFecha=null, sdRaster=false, sdContraste=true, sdLoteSel=null;
+// el fondo satelital pesa ~400 KB: la elección se recuerda para no volver a
+// bajarlo en cada visita desde el campo
+let satFondo = localStorage.getItem("satFondo") !== "0";
 
 // Los PNG salen del Edge Function en grilla 2x2 sobre el bbox de la finca:
 // 3.849 x 2.654 px a 10 m superan el máximo de 2.500 px por request.
@@ -3567,6 +3595,14 @@ function salud(){
   bImg.classList.toggle("on",sdRaster);
   bImg.textContent=sdRaster?"Ver por lote":"Ver imagen";
   bImg.onclick=()=>{sdRaster=!sdRaster; salud();};
+  // el fondo satelital sólo aparece con la imagen puesta, que es cuando los
+  // lotes quedan recortados y alrededor no hay nada
+  const bSat=el("sdSat");
+  bSat.hidden=!(hayImg&&sdRaster);
+  bSat.classList.toggle("on",satFondo);
+  bSat.title=satFondo?"Sacar la imagen aérea del fondo":"Ver el campo sobre imagen aérea";
+  bSat.onclick=()=>{satFondo=!satFondo;
+    localStorage.setItem("satFondo",satFondo?"1":"0"); salud();};
   el("sdRec").onclick=abrirRecorrida;
 
   // --- datos de la fecha elegida ---
