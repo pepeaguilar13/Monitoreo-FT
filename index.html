@@ -1626,7 +1626,7 @@ const CAMPANIA = "26/27";
 // nadie mira. Lo viejo se pide recién cuando se lo necesita.
 const INICIO_CAMP=(()=>{const a=2000+parseInt(String(CAMPANIA).slice(0,2),10);
   return isNaN(a)?"2026-04-01":`${a}-04-01`;})();
-const BUILD = "v112 · 16-12 · el mapa se mueve bien";   // subí este número en cada cambio
+const BUILD = "v113 · 22-12 · stand en plantas";   // subí este número en cada cambio
 </script>
 
 <header><div class="hd">
@@ -8088,6 +8088,22 @@ function pregLeer(txt){
   const sis=halla(D.sis)[0]||null;
 
   const tiene=(...ws)=>ws.some(w=>t.includes(w));
+  // "Qué feno y cuántas plantas tiene J01c" son dos preguntas: se guardan
+  // las dos, en el orden en que aparecen, y se contestan las dos.
+  const CLAVES={
+    riego:["mm","rieg","reg","lamina","lámina","agua"],
+    feno:["fenolog","feno","en que esta","en qué esta","estadio"],
+    ndvi:["ndvi","satelit","imagen","vigor","verde"],
+    rinde:["rinde","rindio","rindió","cosech","kg/ha","quintal"],
+    stand:["stand","plantas","logro","poblacion","población","densidad"],
+    siembra:["sembr","siembra","falta sembrar","planific"],
+    alerta:["maleza","plaga","enfermedad","alerta","critico","crítico"],
+    variedad:["variedad","material"]
+  };
+  const qués=Object.entries(CLAVES).map(([k,ws])=>{
+    const p=ws.map(w=>t.indexOf(" "+w)).filter(i=>i>=0);
+    return p.length?[k,Math.min(...p)]:null;
+  }).filter(Boolean).sort((a,b)=>a[1]-b[1]).map(x=>x[0]);
   let qué = tiene("mm","rieg","reg","lamina","lámina","agua") ? "riego"
     : tiene("fenolog","feno","en que esta","en qué esta","estadio") ? "feno"
     : tiene("ndvi","satelit","imagen","vigor","verde") ? "ndvi"
@@ -8099,7 +8115,7 @@ function pregLeer(txt){
     : null;
   const grafico=tiene("grafic","gráfic","curva","evolucion","evolución","tendencia");
   const camp=campDe(t);
-  return {qué, lote, sec, cul, vari, sis, grafico, camp, txt};
+  return {qué: qués[0]||qué, qués, lote, sec, cul, vari, sis, grafico, camp, txt};
 }
 
 // Un lote puede tener varios cultivos en la misma campaña: Q33 tuvo poroto
@@ -8124,6 +8140,10 @@ function pregHeredar(q){
   if(!pregCtx) return q;
   const nombra = q.lote||q.sec||q.cul||q.vari||q.sis;
   // "y en 21/22?" sólo cambia la campaña: lo demás sigue siendo lo de antes
+  // Pedir un gráfico, o el panorama, es salir del lote del que se venía
+  // hablando: "gráfico de variedades" quiere todas, no la de B07.
+  const general = q.grafico || /\b(todas?|todos|la finca|el campo|en general)\b/.test(sinTilde(q.txt||""));
+  if(general && !nombra) return {...q, camp: q.camp || pregCtx.camp};
   if(!nombra){
     return {...q, lote:pregCtx.lote, sec:pregCtx.sec, cul:pregCtx.cul,
             vari:pregCtx.vari, sis:pregCtx.sis,
@@ -8310,15 +8330,42 @@ function pregSiembra(q){
 
 function pregStand(q){
   const L=pregLotes(q), ks=new Set(L.map(s=>K(s.lote)));
-  const d=standData().filter(x=>ks.has(K(x.lote)) && x.coef!=null);
+  const d=standData().filter(x=>ks.has(K(x.lote)) && (x.real!=null||x.coef!=null));
   if(!d.length) return null;
-  const m=d.reduce((a,x)=>a+Number(x.coef),0)/d.length;
-  return {big:nf(m*100,0), uni:"% de logro promedio",
-    det:`${d.length} ${d.length===1?"lote":"lotes"} con stand medido`,
-    cols:["Lote","Logro","Puntos"],
-    filas:[...d].sort((a,b)=>a.coef-b.coef).slice(0,10)
-      .map(x=>({c:[x.lote, nf(x.coef*100,0)+" %", String(x.nPuntos||"–")]})),
-    fuente:`Coeficiente de logro medido a campo, ${pregDonde(q)}.`};
+
+  // Lo que se pregunta cuando se pregunta el stand es cuántas plantas hay.
+  // El coeficiente de logro es la lectura de eso, no el dato.
+  if(d.length===1 || q.lote){
+    const x=d.sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha)))[0];
+    if(x.real==null) return {big:nf(x.coef*100,0), uni:"% de logro",
+      det:`${esc(x.lote)} · ${esc(x.cultivo||"–")} · ${fd(x.fecha)}`,
+      fuente:"Del coeficiente cargado; no hay densidad medida para ese punto."};
+    const partes=[];
+    if(x.pl_m2!=null) partes.push(`${nf(x.pl_m2,1)} pl/m²`);
+    if(x.pl_m!=null)  partes.push(`${nf(x.pl_m,1)} pl/m lineal`);
+    if(x.surco)       partes.push(`surcos a ${nf(x.surco,0)} cm`);
+    return {big:nf(x.real,0), uni:"plantas/ha",
+      det:`${esc(x.lote)} · ${esc(x.cultivo||"–")}${x.variedad?" · "+esc(x.variedad):""}`
+        + (partes.length?`<br>${partes.join(" · ")}`:"")
+        + (x.obj?`<br>objetivo ${nf(x.obj,0)} · logro ${nf(x.coef*100,0)} %`:"")
+        + `<br>medido el ${fd(x.fecha)}${x.nPuntos>1?` · ${x.nPuntos} puntos`:""}`
+        + (x.scouter?` por ${esc(x.scouter)}`:""),
+      fuente: x.dudoso ? `Ojo: ${esc(x.dudoso)}.`
+        : x.calc ? "Densidad calculada de las plantas por metro y el distanciamiento."
+        : "Densidad medida a campo."};
+  }
+
+  const con=d.filter(x=>x.real!=null);
+  const ha=con.reduce((a,x)=>a+(Number(x.superficie_ha)||0),0);
+  const prom=con.length?con.reduce((a,x)=>a+x.real,0)/con.length:null;
+  return {big: prom!=null?nf(prom,0):nf(d.reduce((a,x)=>a+x.coef,0)/d.length*100,0),
+    uni: prom!=null?"plantas/ha promedio":"% de logro promedio",
+    det:`${d.length} ${d.length===1?"lote":"lotes"} con stand medido${ha?` · ${nf(ha,0)} ha`:""}`,
+    cols:["Lote","Plantas/ha","Logro"],
+    filas:[...d].sort((a,b)=>(a.coef??9)-(b.coef??9)).slice(0,10)
+      .map(x=>({c:[x.lote, x.real!=null?nf(x.real,0):"–",
+                   x.coef!=null?nf(x.coef*100,0)+" %":"–"]})),
+    fuente:`Stand medido a campo, ${pregDonde(q)}. De menor a mayor logro.`};
 }
 
 function pregAlerta(q){
@@ -8541,24 +8588,35 @@ async function pregMandar(txt){
       const h=el("pregHilo"); if(h&&h.lastChild) h.lastChild.remove();
     }
   }
-  let r=null;
-  try{
-    // si nombró otra campaña, la respuesta sale del histórico
-    if(q.camp && q.camp!==CAMPANIA) r=await pregHistorico(q);
-    else if(q.qué==="riego")    r=pregRiego(q);
-    else if(q.qué==="feno")     r=pregFeno(q);
-    else if(q.qué==="ndvi")     r=pregNdvi(q);
-    else if(q.qué==="siembra")  r=pregSiembra(q);
-    else if(q.qué==="stand")    r=pregStand(q);
-    else if(q.qué==="alerta")   r=pregAlerta(q);
-    else if(q.qué==="variedad") r=pregVariedad(q);
-    else if(q.qué==="rinde")    r=await pregRinde(q);
-    else if(q.lote)             r=pregResumenLote(q);
-  }catch(e){ r=null; }
-  if(!r){ pregDecir("app",{det: pregNoSe(q)}); return; }
-  if(q._hered && r.fuente)
-    r.fuente=`Sobre ${pregDonde(q).replace(/^en /,"").replace(/^de la /,"")}. `+r.fuente;
-  pregDecir("app", r);
+  const resolver=async(qq)=>{
+    if(qq.camp && qq.camp!==CAMPANIA) return await pregHistorico(qq);
+    if(qq.qué==="riego")         return pregRiego(qq);
+    if(qq.qué==="feno")          return pregFeno(qq);
+    if(qq.qué==="ndvi")          return pregNdvi(qq);
+    if(qq.qué==="siembra")       return pregSiembra(qq);
+    if(qq.qué==="stand")         return pregStand(qq);
+    if(qq.qué==="alerta")        return pregAlerta(qq);
+    if(qq.qué==="variedad")      return pregVariedad(qq);
+    if(qq.qué==="rinde")         return await pregRinde(qq);
+    if(qq.lote)                  return pregResumenLote(qq);
+    return null;
+  };
+
+  // Una frase puede traer más de una pregunta; se contestan hasta dos, en
+  // el orden en que fueron dichas.
+  // Una frase puede traer más de una pregunta; se contestan hasta dos, en
+  // el orden en que fueron dichas.
+  const pedidas=(q.qués&&q.qués.length?q.qués:[q.qué]).filter(Boolean).slice(0,2);
+  let salieron=0;
+  for(const qu of (pedidas.length?pedidas:[null])){
+    let res=null;
+    try{ res=await resolver({...q, qué:qu}); }catch(e){ res=null; }
+    if(!res) continue;
+    if(q._hered && res.fuente)
+      res.fuente=`Sobre ${pregDonde(q).replace(/^en /,"").replace(/^de la /,"")}. `+res.fuente;
+    pregDecir("app", res); salieron++;
+  }
+  if(!salieron) pregDecir("app",{det: pregNoSe(q)});
 }
 
 // Ficha corta cuando se nombra un lote sin decir qué se quiere de él
